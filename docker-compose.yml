@@ -1,0 +1,64 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: aireader-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: aireader
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - aireader-network
+
+  ai-service:
+    build: ./ai-service
+    container_name: aireader-ai-service
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    networks:
+      - aireader-network
+
+  backend:
+    build: ./backend
+    container_name: aireader-backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - ai-service
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/aireader
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DRIVER: org.postgresql.Driver
+      AI_SERVICE_BASE_URL: http://ai-service:8000
+      PAPER_UPLOAD_DIR: /app/storage/papers
+    ports:
+      - "8080:8080"
+    networks:
+      - aireader-network
+
+  frontend:
+    build: ./frontend
+    container_name: aireader-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    networks:
+      - aireader-network
+
+networks:
+  aireader-network:
+    driver: bridge
+
+volumes:
+  pgdata:
