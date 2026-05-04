@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -129,6 +131,22 @@ public class PaperQueryService {
     public PageResponse<ParseTaskResponse> listTasks(int page, int size) {
         Page<ParseTask> task_page = parseTaskRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, size));
         return PageResponse.from(task_page.map(PaperMapper::toTask));
+    }
+
+    /**
+     * Load the original PDF descriptor for preview.
+     *
+     * @param paperId paper id
+     * @return file descriptor
+     */
+    @Transactional(readOnly = true)
+    public PaperFileDescriptor getPaperFile(Long paperId) {
+        Paper paper = loadPaper(paperId);
+        Path filePath = Path.of(paper.getFilePath()).normalize().toAbsolutePath();
+        if (!Files.exists(filePath)) {
+            throw new BusinessException("未找到对应原文文件");
+        }
+        return new PaperFileDescriptor(paper.getOriginalFileName(), filePath);
     }
 
     /**

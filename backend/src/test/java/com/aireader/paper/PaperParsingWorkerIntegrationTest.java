@@ -74,6 +74,7 @@ class PaperParsingWorkerIntegrationTest {
         assertThat(savedPaper.getParseStatus()).isEqualTo(ParseStatus.READY);
         assertThat(savedPaper.getTitle()).isEqualTo("RAG Foundations for Scholarly Reading");
         assertThat(savedPaper.getAuthors()).isEqualTo("Alice Chen, Bob Wang");
+        assertThat(savedPaper.getVenue()).hasSizeLessThanOrEqualTo(255);
         assertThat(paperChunkRepository.findAllByPaperIdInOrderByPaperIdAscSortIndexAsc(List.of(paper.getId())))
                 .hasSize(2);
         assertThat(paperReferenceRepository.findByPaperIdOrderByIdAsc(paper.getId()))
@@ -105,7 +106,9 @@ class PaperParsingWorkerIntegrationTest {
                 "RAG Foundations for Scholarly Reading",
                 List.of("Alice Chen", "Bob Wang"),
                 2024,
-                "Journal of Intelligent Reading Systems",
+                "Foundations of Retrieval-Augmented Reading for Academic Papers "
+                        + "Lina Zhang, Qiao Liu, Ming Zhao, and the Scholarly Systems Workshop "
+                        + "Proceedings of the International Conference on Long-form Scientific Reading Interfaces 2024",
                 "This paper studies retrieval-augmented reading assistants.",
                 "The paper proposes a retrieval-augmented academic reading workflow.",
                 "Researchers need grounded support when reading long academic PDFs.",

@@ -1,16 +1,16 @@
 <template>
-  <section class="surface-card graph-panel">
-    <div class="section-heading">
+  <section class="graph-panel">
+    <div class="graph-header">
       <div>
         <p class="eyebrow">Citation Graph</p>
-        <h2>引用关系图谱</h2>
+        <h3>引用图谱</h3>
       </div>
-      <span class="muted-text">MVP 只展示可验证的显式 CITES 关系</span>
+      <span class="graph-note">当前仅展示已校验成功的显式引用关系。</span>
     </div>
 
     <el-empty
       v-if="!graph || !graph.nodes || graph.nodes.length === 0"
-      description="当前论文还没有图谱数据，通常是因为引用尚未匹配成功。"
+      description="当前资料还没有图谱数据，通常是因为参考文献尚未匹配成功。"
     />
 
     <div v-else class="graph-canvas">
@@ -146,7 +146,7 @@ const edgeSegments = computed(() => {
 
 function truncateTitle(title) {
   if (!title) {
-    return '未命名论文'
+    return '未命名资料'
   }
   return title.length > 26 ? `${title.slice(0, 25)}…` : title
 }
@@ -158,17 +158,26 @@ function truncateTitle(title) {
   gap: 18px;
 }
 
-.section-heading {
+.graph-header {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   align-items: center;
 }
 
+.graph-header h3 {
+  margin: 0;
+  font-size: 1.24rem;
+}
+
+.graph-note {
+  color: var(--muted-text);
+}
+
 .graph-canvas {
   width: 100%;
   overflow-x: auto;
-  border-radius: 22px;
+  border-radius: 24px;
   background:
     radial-gradient(circle at top left, rgba(240, 212, 116, 0.18), transparent 36%),
     linear-gradient(180deg, rgba(247, 245, 236, 0.85), rgba(234, 242, 230, 0.9));
@@ -181,12 +190,8 @@ function truncateTitle(title) {
   min-width: 820px;
 }
 
-.muted-text {
-  color: var(--muted-text);
-}
-
 @media (max-width: 820px) {
-  .section-heading {
+  .graph-header {
     flex-direction: column;
     align-items: flex-start;
   }

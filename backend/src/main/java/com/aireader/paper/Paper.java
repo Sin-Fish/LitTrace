@@ -26,6 +26,11 @@ import java.util.List;
 @Table(name = "paper")
 public class Paper {
 
+    private static final int TITLE_MAX_LENGTH = 300;
+    private static final int AUTHORS_MAX_LENGTH = 500;
+    private static final int VENUE_MAX_LENGTH = 255;
+    private static final int KEYWORDS_MAX_LENGTH = 500;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -95,7 +100,7 @@ public class Paper {
     }
 
     private Paper(String originalFileName, String filePath) {
-        this.title = deriveTitleFromFileName(originalFileName);
+        this.title = trimToLength(deriveTitleFromFileName(originalFileName), TITLE_MAX_LENGTH);
         this.authors = "";
         this.originalFileName = originalFileName;
         this.filePath = filePath;
@@ -154,18 +159,18 @@ public class Paper {
      */
     public void applyParseResult(AiPaperClient.ParsePdfResponse parseResult) {
         if (StringUtils.hasText(parseResult.title())) {
-            this.title = parseResult.title().trim();
+            this.title = trimToLength(parseResult.title(), TITLE_MAX_LENGTH);
         }
-        this.authors = String.join(", ", parseResult.authors());
+        this.authors = defaultIfNull(trimToLength(String.join(", ", parseResult.authors()), AUTHORS_MAX_LENGTH), "");
         this.publicationYear = parseResult.publicationYear();
-        this.venue = blankToNull(parseResult.venue());
+        this.venue = blankToNull(parseResult.venue(), VENUE_MAX_LENGTH);
         this.abstractText = blankToNull(parseResult.abstractText());
         this.aiSummary = blankToNull(parseResult.aiSummary());
         this.summaryProblem = blankToNull(parseResult.summaryProblem());
         this.summaryMethod = blankToNull(parseResult.summaryMethod());
         this.summaryConclusion = blankToNull(parseResult.summaryConclusion());
         this.summaryValue = blankToNull(parseResult.summaryValue());
-        this.keywords = TextNormalizer.joinKeywords(parseResult.keywords());
+        this.keywords = trimToLength(TextNormalizer.joinKeywords(parseResult.keywords()), KEYWORDS_MAX_LENGTH);
         markReady();
     }
 
@@ -176,16 +181,16 @@ public class Paper {
      */
     public void updateMetadata(UpdatePaperRequest request) {
         if (StringUtils.hasText(request.title())) {
-            this.title = request.title().trim();
+            this.title = trimToLength(request.title(), TITLE_MAX_LENGTH);
         }
         if (request.authors() != null) {
-            this.authors = request.authors().trim();
+            this.authors = defaultIfNull(trimToLength(request.authors(), AUTHORS_MAX_LENGTH), "");
         }
         if (request.publicationYear() != null) {
             this.publicationYear = request.publicationYear();
         }
         if (request.venue() != null) {
-            this.venue = blankToNull(request.venue());
+            this.venue = blankToNull(request.venue(), VENUE_MAX_LENGTH);
         }
         if (request.abstractText() != null) {
             this.abstractText = blankToNull(request.abstractText());
@@ -206,7 +211,7 @@ public class Paper {
             this.summaryValue = blankToNull(request.summaryValue());
         }
         if (request.keywords() != null) {
-            this.keywords = TextNormalizer.joinKeywords(request.keywords());
+            this.keywords = trimToLength(TextNormalizer.joinKeywords(request.keywords()), KEYWORDS_MAX_LENGTH);
         }
         touch();
     }
@@ -455,6 +460,25 @@ public class Paper {
      */
     private String blankToNull(String source) {
         return StringUtils.hasText(source) ? source.trim() : null;
+    }
+
+    private String blankToNull(String source, int maxLength) {
+        return StringUtils.hasText(source) ? trimToLength(source, maxLength) : null;
+    }
+
+    private static String trimToLength(String source, int maxLength) {
+        if (source == null) {
+            return null;
+        }
+        String trimmed = source.trim();
+        if (trimmed.length() <= maxLength) {
+            return trimmed;
+        }
+        return trimmed.substring(0, maxLength).trim();
+    }
+
+    private static String defaultIfNull(String source, String fallback) {
+        return source == null ? fallback : source;
     }
 
     /**

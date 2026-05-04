@@ -1,14 +1,57 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import WorkspaceView from '@/views/WorkspaceView.vue'
+import AppShell from '@/layouts/AppShell.vue'
+import DiscoverView from '@/views/DiscoverView.vue'
+import HomeView from '@/views/HomeView.vue'
+import LibraryView from '@/views/LibraryView.vue'
+import PaperDetailView from '@/views/PaperDetailView.vue'
+import PaperReaderView from '@/views/PaperReaderView.vue'
+import TasksView from '@/views/TasksView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      name: 'workspace',
-      component: WorkspaceView,
+      component: AppShell,
+      children: [
+        {
+          path: '',
+          redirect: { name: 'home' },
+        },
+        {
+          path: 'home',
+          name: 'home',
+          component: HomeView,
+        },
+        {
+          path: 'library',
+          name: 'library',
+          component: LibraryView,
+        },
+        {
+          path: 'library/:paperId',
+          name: 'paper-detail',
+          component: PaperDetailView,
+          props: true,
+        },
+        {
+          path: 'library/:paperId/reader',
+          name: 'paper-reader',
+          component: PaperReaderView,
+          props: true,
+        },
+        {
+          path: 'tasks',
+          name: 'tasks',
+          component: TasksView,
+        },
+        {
+          path: 'discover',
+          name: 'discover',
+          component: DiscoverView,
+        },
+      ],
     },
   ],
 })

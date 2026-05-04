@@ -3,6 +3,12 @@ package com.aireader.paper;
 import com.aireader.core.api.ApiResponse;
 import com.aireader.core.api.PageResponse;
 import jakarta.validation.Valid;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 论文读写接口。
@@ -85,6 +92,25 @@ public class PaperController {
     @GetMapping("/papers/{paperId}/graph")
     public ApiResponse<PaperGraphResponse> getPaperGraph(@PathVariable Long paperId) {
         return ApiResponse.success(paperQueryService.getPaperGraph(paperId));
+    }
+
+    /**
+     * Preview the original PDF file inline in the browser.
+     *
+     * @param paperId paper id
+     * @return PDF resource response
+     */
+    @GetMapping("/papers/{paperId}/file")
+    public ResponseEntity<Resource> previewPaperFile(@PathVariable Long paperId) {
+        PaperFileDescriptor fileDescriptor = paperQueryService.getPaperFile(paperId);
+        Resource resource = new FileSystemResource(fileDescriptor.filePath());
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename(fileDescriptor.originalFileName(), StandardCharsets.UTF_8)
+                        .build()
+                        .toString())
+                .body(resource);
     }
 
     /**

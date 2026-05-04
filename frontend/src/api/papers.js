@@ -39,3 +39,7 @@ export function retryTask(taskId) {
 export function updatePaper(paperId, payload) {
   return apiPut(`/admin/papers/${paperId}`, payload)
 }
+
+export function getPaperFileUrl(paperId) {
+  return `/api/papers/${paperId}/file`
+}

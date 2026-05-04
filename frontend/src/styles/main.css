@@ -2,14 +2,16 @@
   color-scheme: light;
   font-family: "Source Han Sans SC", "Noto Sans SC", "Segoe UI", sans-serif;
   --page-background:
-    radial-gradient(circle at top left, rgba(240, 212, 116, 0.2), transparent 22%),
-    linear-gradient(180deg, #f6f1e7 0%, #eef2ea 48%, #f8f9f4 100%);
-  --surface-background: rgba(255, 252, 245, 0.86);
+    radial-gradient(circle at top left, rgba(240, 212, 116, 0.18), transparent 22%),
+    radial-gradient(circle at bottom right, rgba(96, 132, 109, 0.14), transparent 22%),
+    linear-gradient(180deg, #f5efe3 0%, #eef2ea 48%, #f9faf6 100%);
+  --surface-background: rgba(255, 252, 246, 0.86);
   --surface-border: rgba(44, 82, 65, 0.1);
   --primary-text: #243126;
-  --muted-text: #617164;
+  --muted-text: #607064;
   --accent: #355b46;
-  --accent-soft: #e4eee2;
+  --accent-deep: #243c30;
+  --accent-soft: #e3ede0;
 }
 
 * {
@@ -37,39 +39,23 @@ textarea {
 h1,
 h2,
 h3,
+h4,
 p {
   margin: 0;
 }
 
-.surface-card {
-  padding: 24px;
-  border-radius: 28px;
-  background: var(--surface-background);
-  border: 1px solid var(--surface-border);
-  box-shadow: 0 16px 36px rgba(49, 72, 58, 0.08);
-  backdrop-filter: blur(14px);
+a {
+  color: inherit;
 }
 
 .eyebrow {
-  margin-bottom: 8px;
-  color: #d8e4cf;
+  margin: 0 0 8px;
   font-size: 12px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
+  color: rgba(53, 91, 70, 0.58);
 }
 
-.surface-card .eyebrow {
-  color: #8aa088;
-}
-
-.surface-card h2 {
-  font-size: 1.6rem;
-}
-
-.surface-card h3 {
-  font-size: 1.05rem;
-}
-
-.muted {
-  color: var(--muted-text);
+.page-stack {
+  min-width: 0;
 }

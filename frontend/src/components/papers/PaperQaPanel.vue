@@ -1,13 +1,13 @@
 <template>
-  <section class="surface-card qa-panel">
-    <div class="section-heading">
+  <section class="qa-panel">
+    <div class="qa-header">
       <div>
         <p class="eyebrow">RAG QA</p>
-        <h2>证据驱动问答</h2>
+        <h3>证据问答</h3>
       </div>
       <el-select v-model="scope" class="scope-select">
-        <el-option label="当前论文" value="CURRENT_PAPER" />
-        <el-option label="关联论文" value="RELATED_PAPERS" />
+        <el-option label="当前资料" value="CURRENT_PAPER" />
+        <el-option label="关联资料" value="RELATED_PAPERS" />
         <el-option label="全库问答" value="ENTIRE_LIBRARY" />
       </el-select>
     </div>
@@ -17,40 +17,40 @@
       type="textarea"
       :rows="4"
       resize="none"
-      placeholder="例如：这篇论文的核心贡献是什么？与它引用的方法相比有什么不同？"
+      placeholder="例如：这篇资料的核心方法是什么？它与被引用论文相比有什么差异？"
     />
 
     <div class="qa-actions">
-      <span class="muted-text">
-        回答会尽量附带原文片段；当前本地 MVP 采用证据检索与抽取式总结，后续可直接接入大模型生成。
-      </span>
-      <el-button type="primary" :loading="loading" :disabled="!paper" @click="submitQuestion">
-        提交问题
-      </el-button>
+      <span class="qa-note">回答会尽量附带证据片段，方便你回到原文核对。</span>
+      <el-button type="primary" :loading="loading" @click="submitQuestion">提交问题</el-button>
     </div>
 
     <template v-if="answer">
       <article class="answer-card">
-        <h3>回答</h3>
+        <h4>回答</h4>
         <pre>{{ answer.answer }}</pre>
       </article>
 
       <article class="evidence-card">
-        <div class="evidence-heading">
-          <h3>证据来源</h3>
-          <span class="muted-text">{{ answer.evidences.length }} 条</span>
+        <div class="evidence-header">
+          <h4>证据来源</h4>
+          <span>{{ answer.evidences.length }} 条</span>
         </div>
         <div class="evidence-list">
-          <div v-for="evidence in answer.evidences" :key="`${evidence.paperId}-${evidence.pageNo}-${evidence.score}`" class="evidence-item">
+          <div
+            v-for="evidence in answer.evidences"
+            :key="`${evidence.paperId}-${evidence.pageNo}-${evidence.score}`"
+            class="evidence-item"
+          >
             <div class="evidence-title">
               <strong>{{ evidence.paperTitle }}</strong>
               <el-tag size="small" round>{{ evidence.score.toFixed(2) }}</el-tag>
             </div>
-            <p class="muted-text">
+            <p class="evidence-meta">
               {{ evidence.sectionTitle || '正文切片' }}
               <span v-if="evidence.pageNo"> · 第 {{ evidence.pageNo }} 页</span>
             </p>
-            <p>{{ evidence.excerpt }}</p>
+            <p class="evidence-body">{{ evidence.excerpt }}</p>
           </div>
         </div>
       </article>
@@ -85,9 +85,8 @@ const question = ref('')
 watch(
   () => props.paper?.id,
   () => {
-    if (!props.paper) {
-      scope.value = 'CURRENT_PAPER'
-    }
+    scope.value = 'CURRENT_PAPER'
+    question.value = ''
   },
 )
 
@@ -109,11 +108,17 @@ function submitQuestion() {
   gap: 18px;
 }
 
-.section-heading {
+.qa-header {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   align-items: center;
+}
+
+.qa-header h3,
+.answer-card h4,
+.evidence-card h4 {
+  margin: 0;
 }
 
 .scope-select {
@@ -127,26 +132,33 @@ function submitQuestion() {
   align-items: center;
 }
 
+.qa-note,
+.evidence-meta,
+.evidence-header span {
+  color: var(--muted-text);
+}
+
 .answer-card,
 .evidence-card {
   padding: 20px;
-  border-radius: 18px;
+  border-radius: 22px;
   background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(44, 82, 65, 0.12);
+  border: 1px solid rgba(44, 82, 65, 0.1);
 }
 
 .answer-card pre {
+  margin: 14px 0 0;
   white-space: pre-wrap;
   font-family: inherit;
-  line-height: 1.8;
-  color: var(--primary-text);
+  line-height: 1.85;
 }
 
-.evidence-heading {
+.evidence-header {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  align-items: center;
+  margin-bottom: 12px;
 }
 
 .evidence-list {
@@ -156,8 +168,8 @@ function submitQuestion() {
 
 .evidence-item {
   padding: 16px;
-  border-radius: 16px;
-  background: rgba(239, 244, 235, 0.76);
+  border-radius: 18px;
+  background: rgba(242, 246, 238, 0.88);
 }
 
 .evidence-title {
@@ -165,16 +177,17 @@ function submitQuestion() {
   justify-content: space-between;
   gap: 10px;
   align-items: center;
-  margin-bottom: 6px;
 }
 
-.muted-text {
-  color: var(--muted-text);
+.evidence-body {
+  margin: 8px 0 0;
+  line-height: 1.75;
 }
 
 @media (max-width: 720px) {
-  .section-heading,
+  .qa-header,
   .qa-actions,
+  .evidence-header,
   .evidence-title {
     flex-direction: column;
     align-items: flex-start;

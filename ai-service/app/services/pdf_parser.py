@@ -8,18 +8,46 @@ from .summarizer import build_summary
 from .text_utils import normalize_whitespace
 
 
+SECTION_HEADINGS = {
+    "abstract",
+    "keywords",
+    "introduction",
+    "related work",
+    "background",
+    "method",
+    "methods",
+    "approach",
+    "experiment",
+    "experiments",
+    "evaluation",
+    "discussion",
+    "conclusion",
+    "references",
+}
+
+VENUE_KEYWORDS = (
+    "conference",
+    "journal",
+    "proceedings",
+    "symposium",
+    "workshop",
+    "transactions",
+    "letters",
+    "ieee",
+    "acm",
+)
+
+
 def parse_pdf_document(file_path: str) -> dict:
     pdf_path = Path(file_path)
     if not pdf_path.exists():
-        raise FileNotFoundError(f"找不到 PDF 文件：{file_path}")
+        raise FileNotFoundError(f"Could not find PDF file: {file_path}")
 
     _ensure_pypdf_available()
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf_path))
-    page_texts: list[str] = []
-    for page in reader.pages:
-        page_texts.append(normalize_whitespace(page.extract_text() or ""))
+    page_texts = [_normalize_page_text(page.extract_text() or "") for page in reader.pages]
 
     first_page_text = page_texts[0] if page_texts else ""
     full_text = "\n".join(page_texts)
@@ -56,25 +84,41 @@ def _ensure_pypdf_available() -> None:
         __import__("pypdf")
 
 
+def _normalize_page_text(text: str) -> str:
+    lines = [normalize_whitespace(line) for line in text.replace("\r", "\n").split("\n")]
+    cleaned_lines: list[str] = []
+    previous_blank = False
+
+    for line in lines:
+        if not line:
+            if not previous_blank:
+                cleaned_lines.append("")
+            previous_blank = True
+            continue
+        cleaned_lines.append(line)
+        previous_blank = False
+
+    return "\n".join(cleaned_lines).strip()
+
+
 def extract_title(first_page_text: str, pdf_path: Path) -> str:
-    candidate_lines = [
-        line.strip()
-        for line in re.split(r"[\r\n]+", first_page_text)
-        if line.strip() and len(line.strip()) <= 220
-    ]
-    for line in candidate_lines[:20]:
+    candidate_lines = [line.strip() for line in first_page_text.splitlines() if line.strip()]
+
+    for line in candidate_lines[:12]:
         lowered_line = line.lower()
-        if any(word in lowered_line for word in ("abstract", "摘要", "introduction", "keywords", "reference")):
+        if lowered_line in SECTION_HEADINGS:
             continue
-        if re.search(r"@\w+|\bdoi\b|http", lowered_line):
+        if any(word in lowered_line for word in ("doi", "http", "@")):
             continue
-        if 8 <= len(line) <= 180:
+        if 8 <= len(line) <= 220:
             return line
+
     return pdf_path.stem.replace("_", " ")
 
 
 def extract_authors(first_page_text: str, title: str) -> list[str]:
-    lines = [line.strip() for line in re.split(r"[\r\n]+", first_page_text) if line.strip()]
+    lines = [line.strip() for line in first_page_text.splitlines() if line.strip()]
+
     try:
         title_index = lines.index(title)
     except ValueError:
@@ -83,25 +127,25 @@ def extract_authors(first_page_text: str, title: str) -> list[str]:
     author_lines: list[str] = []
     for line in lines[title_index + 1 : title_index + 6]:
         lowered_line = line.lower()
-        if any(word in lowered_line for word in ("abstract", "摘要", "introduction", "关键词", "keywords")):
+        if lowered_line in SECTION_HEADINGS:
             break
-        if "@" in line:
+        if any(keyword in lowered_line for keyword in VENUE_KEYWORDS):
+            break
+        if "@" in line or len(line) > 160:
             continue
-        if len(line) <= 160:
-            author_lines.append(line)
+        author_lines.append(line)
 
     authors_text = normalize_whitespace(" ".join(author_lines))
     authors = [
         author.strip()
-        for author in re.split(r",| and |;|，|、", authors_text)
+        for author in re.split(r",| and |;|、|，", authors_text)
         if author.strip() and len(author.strip()) <= 80
     ]
     return authors[:8]
 
 
 def extract_year(text: str) -> int | None:
-    year_candidates = re.findall(r"\b(19\d{2}|20\d{2})\b", text)
-    for year_text in year_candidates:
+    for year_text in re.findall(r"\b(19\d{2}|20\d{2})\b", text):
         year_value = int(year_text)
         if 1990 <= year_value <= 2035:
             return year_value
@@ -109,70 +153,79 @@ def extract_year(text: str) -> int | None:
 
 
 def extract_venue(first_page_text: str, authors: list[str]) -> str | None:
-    candidate_lines = [line.strip() for line in re.split(r"[\r\n]+", first_page_text) if line.strip()]
-    author_set = set(authors)
+    candidate_lines = [line.strip() for line in first_page_text.splitlines() if line.strip()]
+    author_set = {normalize_whitespace(author).lower() for author in authors if author.strip()}
+
     for line in candidate_lines:
-        lowered_line = line.lower()
-        if line in author_set:
+        normalized_line = normalize_whitespace(line)
+        lowered_line = normalized_line.lower()
+        if lowered_line in author_set:
             continue
-        if any(keyword in lowered_line for keyword in ("conference", "journal", "proceedings", "ieee", "acm", "symposium", "workshop")):
-            return line
+        if len(normalized_line) > 140 or len(normalized_line.split()) > 20:
+            continue
+        if any(author_name in lowered_line for author_name in author_set if len(author_name) >= 4):
+            continue
+        if any(keyword in lowered_line for keyword in VENUE_KEYWORDS):
+            return normalized_line
+
     return None
 
 
 def extract_abstract(text: str) -> str:
     match = re.search(
-        r"(?:^|\n)\s*(abstract|摘要)\s*[:：]?\s*(.+?)(?=\n\s*(keywords|关键词|introduction|1\.|i\.|背景|引言)\b)",
+        r"(?:^|\n)\s*abstract\s*[:\-]?\s*(.+?)(?=\n\s*(keywords|introduction|1\.|i\.)\b)",
         text,
         flags=re.IGNORECASE | re.DOTALL,
     )
     if not match:
         return ""
-    return normalize_whitespace(match.group(2))
+    return normalize_whitespace(match.group(1))
 
 
 def extract_introduction(text: str) -> str:
     match = re.search(
-        r"(?:^|\n)\s*(introduction|引言)\s*[:：]?\s*(.+?)(?=\n\s*(2\.|ii\.|related work|相关工作|method|方法)\b)",
+        r"(?:^|\n)\s*introduction\s*[:\-]?\s*(.+?)(?=\n\s*(2\.|ii\.|related work|background|method|methods)\b)",
         text,
         flags=re.IGNORECASE | re.DOTALL,
     )
     if not match:
         return ""
-    return normalize_whitespace(match.group(2))
+    return normalize_whitespace(match.group(1))
 
 
 def extract_references(full_text: str) -> list[dict]:
-    match = re.search(r"(?:\n|^)\s*(references|参考文献)\s*[:：]?\s*(.+)$", full_text, flags=re.IGNORECASE | re.DOTALL)
+    match = re.search(
+        r"(?:\n|^)\s*references\s*[:\-]?\s*(.+)$",
+        full_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
     if not match:
         return []
 
-    reference_block = match.group(2)
+    reference_block = match.group(1).strip()
     lines = [line.strip() for line in reference_block.splitlines() if line.strip()]
     entries: list[str] = []
     buffer: list[str] = []
 
     for line in lines:
-        is_new_entry = bool(re.match(r"^(\[?\d+\]?[\.\)]?|•)\s+", line)) or (
-            buffer and len(" ".join(buffer)) > 160 and re.search(r"\b(19\d{2}|20\d{2})\b", " ".join(buffer))
-        )
+        is_new_entry = bool(re.match(r"^\[?\d+\]?[\.\)]?\s+", line))
         if is_new_entry and buffer:
             entries.append(normalize_whitespace(" ".join(buffer)))
             buffer = [line]
         else:
             buffer.append(line)
+
     if buffer:
         entries.append(normalize_whitespace(" ".join(buffer)))
 
-    parsed_entries = [parse_reference(entry) for entry in entries[:50] if entry]
-    return parsed_entries
+    return [parse_reference(entry) for entry in entries[:50] if entry]
 
 
 def parse_reference(raw_reference: str) -> dict:
     year_match = re.search(r"\b(19\d{2}|20\d{2})\b", raw_reference)
     ref_year = int(year_match.group(1)) if year_match else None
 
-    title_match = re.search(r"[“\"](.+?)[”\"]", raw_reference)
+    title_match = re.search(r"[\"“”](.+?)[\"“”]", raw_reference)
     if title_match:
         ref_title = title_match.group(1).strip()
         ref_authors = raw_reference.split(title_match.group(0))[0].strip(" .")
@@ -195,20 +248,20 @@ def build_chunks(page_texts: list[str]) -> list[dict]:
     chunk_index = 0
 
     for page_number, page_text in enumerate(page_texts, start=1):
-        paragraphs = [paragraph.strip() for paragraph in re.split(r"\n{2,}|(?<=\.)\s{2,}", page_text) if paragraph.strip()]
-        section_title = "正文"
+        lines = [normalize_whitespace(line) for line in page_text.splitlines() if normalize_whitespace(line)]
+        section_title = "Body"
         current_buffer: list[str] = []
 
-        for paragraph in paragraphs:
-            if _looks_like_heading(paragraph):
+        for line in lines:
+            if _looks_like_heading(line):
                 if current_buffer:
                     chunks.append(_build_chunk(section_title, page_number, current_buffer, chunk_index))
                     chunk_index += 1
                     current_buffer = []
-                section_title = paragraph
+                section_title = line
                 continue
 
-            current_buffer.append(paragraph)
+            current_buffer.append(line)
             if len(" ".join(current_buffer)) >= 900:
                 chunks.append(_build_chunk(section_title, page_number, current_buffer, chunk_index))
                 chunk_index += 1
@@ -221,22 +274,28 @@ def build_chunks(page_texts: list[str]) -> list[dict]:
     return chunks
 
 
-def _build_chunk(section_title: str, page_number: int, paragraphs: list[str], chunk_index: int) -> dict:
-    chunk_text = normalize_whitespace(" ".join(paragraphs))
+def _build_chunk(section_title: str, page_number: int, lines: list[str], chunk_index: int) -> dict:
     return {
-        "section_title": section_title or "正文",
+        "section_title": section_title or "Body",
         "page_no": page_number,
-        "chunk_text": chunk_text,
+        "chunk_text": normalize_whitespace(" ".join(lines)),
         "embedding_id": f"chunk-{page_number}-{chunk_index}",
     }
 
 
-def _looks_like_heading(paragraph: str) -> bool:
-    normalized_paragraph = normalize_whitespace(paragraph)
-    if not normalized_paragraph:
+def _looks_like_heading(line: str) -> bool:
+    normalized_line = normalize_whitespace(line)
+    if not normalized_line:
         return False
-    if len(normalized_paragraph) > 80:
-        return False
-    if re.match(r"^(\d+(\.\d+){0,2}|[IVX]+)\s+[A-Z\u4e00-\u9fff]", normalized_paragraph):
+
+    lowered_line = normalized_line.lower()
+    if lowered_line in SECTION_HEADINGS:
         return True
-    return normalized_paragraph.isupper() and len(normalized_paragraph.split()) <= 10
+
+    if len(normalized_line) > 80:
+        return False
+
+    if re.match(r"^(\d+(\.\d+){0,2}|[IVX]+)\s+[A-Z]", normalized_line):
+        return True
+
+    return normalized_line.isupper() and len(normalized_line.split()) <= 10
