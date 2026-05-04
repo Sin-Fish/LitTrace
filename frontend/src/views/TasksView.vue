@@ -5,7 +5,6 @@
         <h1>处理队列</h1>
         <p class="desc">查看上传后的解析状态与处理结果。</p>
       </div>
-      <span class="route-pill">/tasks</span>
     </header>
 
     <section class="queue-summary">

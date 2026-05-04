@@ -4,7 +4,6 @@
       <div>
         <h1>资料详情</h1>
       </div>
-      <span class="route-pill">/library/:id</span>
     </header>
 
     <section v-if="loading.detail" class="panel pad">

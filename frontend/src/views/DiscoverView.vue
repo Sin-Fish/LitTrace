@@ -4,7 +4,6 @@
       <div>
         <h1>推荐发现</h1>
       </div>
-      <span class="route-pill">/discover</span>
     </header>
 
     <section class="panel">

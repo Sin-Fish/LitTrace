@@ -4,7 +4,6 @@
       <div>
         <h1>资料库</h1>
       </div>
-      <span class="route-pill">/library</span>
     </header>
 
     <div class="toolbar library-toolbar">

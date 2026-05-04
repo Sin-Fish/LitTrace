@@ -117,16 +117,6 @@ code {
   line-height: 1.65;
 }
 
-.route-pill {
-  padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .panel {
   overflow: hidden;
   border: 1px solid var(--line);

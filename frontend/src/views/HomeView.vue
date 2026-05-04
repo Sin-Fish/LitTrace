@@ -4,7 +4,6 @@
       <div>
         <h1>首页</h1>
       </div>
-      <span class="route-pill">/home</span>
     </header>
 
     <div class="home-grid">
