@@ -14,6 +14,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -74,6 +75,7 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
                     """);
             jdbcTemplate.execute("alter table parse_task alter column queue_order set not null");
             jdbcTemplate.execute("alter table parse_task alter column updated_at set not null");
+            patched |= ensureStatusConstraintAllowsPaused();
 
             if (patched) {
                 log.info("Applied legacy parse_task schema compatibility patch.");
@@ -81,6 +83,39 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to patch legacy parse_task schema", exception);
         }
+    }
+
+    private boolean ensureStatusConstraintAllowsPaused() {
+        List<String> legacyConstraintNames = jdbcTemplate.query(
+                """
+                        select tc.constraint_name
+                        from information_schema.table_constraints tc
+                        join information_schema.check_constraints cc
+                          on tc.constraint_catalog = cc.constraint_catalog
+                         and tc.constraint_schema = cc.constraint_schema
+                         and tc.constraint_name = cc.constraint_name
+                        where upper(tc.table_name) = 'PARSE_TASK'
+                          and upper(tc.constraint_type) = 'CHECK'
+                          and upper(cc.check_clause) like '%STATUS%'
+                          and upper(cc.check_clause) not like '%''PAUSED''%'
+                        """,
+                (resultSet, rowNum) -> resultSet.getString(1)
+        );
+
+        if (legacyConstraintNames.isEmpty()) {
+            return false;
+        }
+
+        for (String constraintName : legacyConstraintNames) {
+            jdbcTemplate.execute("alter table parse_task drop constraint " + constraintName);
+        }
+
+        jdbcTemplate.execute("""
+                alter table parse_task
+                add constraint parse_task_status_check
+                check (status in ('PENDING', 'PROCESSING', 'PAUSED', 'SUCCESS', 'FAILED'))
+                """);
+        return true;
     }
 
     private boolean tableExists(Connection connection, String tableName) throws SQLException {

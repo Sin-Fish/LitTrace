@@ -32,7 +32,9 @@ class ParseTaskSchemaCompatibilityInitializerTest {
                     error_message clob,
                     created_at timestamp not null,
                     started_at timestamp,
-                    finished_at timestamp
+                    finished_at timestamp,
+                    constraint parse_task_status_check
+                    check (status in ('FAILED', 'PENDING', 'PROCESSING', 'SUCCESS'))
                 )
                 """);
         jdbcTemplate.update("""
@@ -46,9 +48,18 @@ class ParseTaskSchemaCompatibilityInitializerTest {
         Map<String, Object> taskRow = jdbcTemplate.queryForMap(
                 "select queue_order, updated_at from parse_task where id = 1"
         );
+        jdbcTemplate.update("insert into parse_task (paper_id, task_type, status, created_at, queue_order, updated_at) values (?, ?, ?, current_timestamp, ?, current_timestamp)",
+                2L, "PAPER_PARSE", "PAUSED", 2L);
+        Long maxQueueOrder = jdbcTemplate.queryForObject(
+                "select coalesce(max(queue_order), 0) from parse_task where status in (?, ?)",
+                Long.class,
+                "PENDING",
+                "PAUSED"
+        );
 
         assertThat(((Number) taskRow.get("QUEUE_ORDER")).longValue()).isEqualTo(1L);
         assertThat(taskRow.get("UPDATED_AT")).isNotNull();
+        assertThat(maxQueueOrder).isEqualTo(2L);
 
         try (Connection connection = dataSource.getConnection()) {
             assertThat(hasColumn(connection, "PARSE_TASK", "QUEUE_ORDER")).isTrue();
