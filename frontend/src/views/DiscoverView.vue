@@ -1,43 +1,47 @@
 <template>
   <div class="page-stack">
-    <section class="discover-hero">
+    <header class="page-header">
       <div>
-        <p class="eyebrow">Discover</p>
-        <h3>推荐先做成一个独立页面，占位也要像产品功能。</h3>
+        <h1>推荐发现</h1>
+        <p class="desc">第一版只做轻量占位。名称上用“可能相关”，不要过早强调智能推荐。</p>
+      </div>
+      <span class="route-pill">/discover</span>
+    </header>
+
+    <div class="discover-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>可能相关</h2>
+            <small>mock</small>
+          </div>
+        </div>
+
+        <div class="recommendation-list">
+          <article v-for="item in recommendationCards" :key="item.title" class="recommendation-card">
+            <div class="recommendation-top">
+              <span class="tag-chip primary">{{ item.kind }}</span>
+              <span class="meta">{{ item.source }}</span>
+            </div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.reason }}</p>
+            <button class="app-btn ghost" type="button" @click="goLibrary">回到资料库继续查看资料</button>
+          </article>
+        </div>
+      </section>
+
+      <aside class="empty-card side-note">
+        <h2>推荐接口预留</h2>
         <p>
-          当前推荐栏还不接真实外部检索，只根据你已有资料的关键词和标题主题生成占位建议。这样主页和资料库结构可以先稳定下来，后续再替换为真实推荐。
+          后端可以先返回空数组：<code>GET /api/recommendations</code>。等标签、引用关系、阅读行为稳定后，再接主题相似度或引用扩展。
         </p>
-      </div>
-      <el-alert title="当前是占位推荐页，后续可接外部论文检索、图书推荐或主题订阅。" type="info" :closable="false" show-icon />
-    </section>
-
-    <section class="panel-card">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Theme Seeds</p>
-          <h3>资料库主题种子</h3>
+        <div class="tags">
+          <span class="tag-chip primary">关键词</span>
+          <span class="tag-chip">引用扩展</span>
+          <span class="tag-chip">相似论文</span>
         </div>
-      </div>
-      <div class="seed-grid">
-        <article v-for="seed in themeSeeds" :key="seed.keyword" class="seed-card">
-          <span>{{ seed.kind }}</span>
-          <strong>{{ seed.keyword }}</strong>
-          <p>该主题已经出现在你当前资料库中，可作为推荐入口继续扩展。</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="recommendation-grid">
-      <article v-for="item in recommendationCards" :key="item.title" class="panel-card recommendation-card">
-        <div class="recommendation-top">
-          <el-tag size="small" effect="plain" round>{{ item.kind }}</el-tag>
-          <span>{{ item.source }}</span>
-        </div>
-        <h4>{{ item.title }}</h4>
-        <p>{{ item.reason }}</p>
-        <el-button text @click="goLibrary">回到资料库继续查看资料</el-button>
-      </article>
-    </section>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -53,6 +57,7 @@ const papers = ref([])
 const themeSeeds = computed(() => {
   const seen = new Set()
   const seeds = []
+
   papers.value.forEach((paper) => {
     ;(paper.keywords || []).forEach((keyword) => {
       const normalized = (keyword || '').trim()
@@ -60,10 +65,7 @@ const themeSeeds = computed(() => {
         return
       }
       seen.add(normalized)
-      seeds.push({
-        keyword: normalized,
-        kind: seeds.length % 2 === 0 ? '论文方向' : '图书方向',
-      })
+      seeds.push(normalized)
     })
   })
 
@@ -77,16 +79,16 @@ const recommendationCards = computed(() => {
         kind: '占位推荐',
         source: '等待资料库内容',
         title: '先上传几篇论文，再生成更贴近主题的推荐列表',
-        reason: '后续这里可以按关键词、作者、研究方向或引用网络生成真实推荐结果。',
+        reason: '这里后续可以按关键词、作者、研究方向或引用网络生成真实推荐结果。',
       },
     ]
   }
 
   return themeSeeds.value.map((seed, index) => ({
-    kind: seed.kind,
-    source: `资料库主题 · ${seed.keyword}`,
-    title: index % 2 === 0 ? `围绕 "${seed.keyword}" 继续扩展相关论文` : `为 "${seed.keyword}" 补一条图书或综述阅读线`,
-    reason: `当前资料库已经出现 "${seed.keyword}" 主题，后续可接外部检索、推荐算法或规则引擎，把占位推荐替换成真实结果。`,
+    kind: index % 2 === 0 ? '推荐论文' : '推荐图书',
+    source: `资料库主题 · ${seed}`,
+    title: index % 2 === 0 ? `围绕 "${seed}" 继续扩展相关论文` : `围绕 "${seed}" 补一条综述或方法书单`,
+    reason: `当前资料库已经出现 "${seed}" 主题，后续可接外部检索、推荐算法或规则引擎，把占位推荐替换成真实结果。`,
   }))
 })
 
@@ -101,81 +103,61 @@ function goLibrary() {
 </script>
 
 <style scoped>
-.page-stack {
+.discover-grid {
   display: grid;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
 }
 
-.discover-hero,
-.panel-card {
-  padding: 24px;
-  border-radius: 28px;
-  background: rgba(255, 252, 246, 0.86);
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  box-shadow: 0 18px 38px rgba(44, 82, 65, 0.07);
-}
-
-.discover-hero {
+.recommendation-list {
   display: grid;
-  gap: 18px;
+  gap: 12px;
+  padding: 14px;
 }
 
-.discover-hero h3,
-.section-heading h3,
-.recommendation-card h4 {
-  margin: 0;
-}
-
-.discover-hero p:last-of-type,
-.seed-card p,
-.recommendation-card p {
-  margin: 12px 0 0;
-  color: var(--muted-text);
-  line-height: 1.75;
-}
-
-.seed-grid,
-.recommendation-grid {
-  display: grid;
-  gap: 16px;
-}
-
-.seed-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.seed-card,
 .recommendation-card {
-  background: rgba(255, 255, 255, 0.74);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  display: grid;
+  gap: 10px;
 }
 
-.seed-card span,
-.recommendation-top span {
-  color: var(--muted-text);
-  font-size: 13px;
+.recommendation-card h3 {
+  margin: 0;
+  font-size: 15px;
 }
 
-.seed-card strong {
-  display: block;
-  margin-top: 10px;
-  font-size: 1.1rem;
-}
-
-.recommendation-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.recommendation-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
 }
 
 .recommendation-top {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
-  margin-bottom: 14px;
 }
 
-@media (max-width: 960px) {
-  .seed-grid,
-  .recommendation-grid {
+.side-note {
+  text-align: left;
+}
+
+.side-note h2 {
+  margin-bottom: 8px;
+}
+
+.side-note p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+@media (max-width: 1160px) {
+  .discover-grid {
     grid-template-columns: 1fr;
   }
 }

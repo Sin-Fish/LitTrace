@@ -2,22 +2,21 @@
   <section class="graph-panel">
     <div class="graph-header">
       <div>
-        <p class="eyebrow">Citation Graph</p>
-        <h3>引用图谱</h3>
+        <h2>引用图谱</h2>
+        <p class="desc">当前仅展示已校验成功的显式引用关系。</p>
       </div>
-      <span class="graph-note">当前仅展示已校验成功的显式引用关系。</span>
+      <span class="tag-chip primary">中心论文 + 邻接节点</span>
     </div>
 
-    <el-empty
-      v-if="!graph || !graph.nodes || graph.nodes.length === 0"
-      description="当前资料还没有图谱数据，通常是因为参考文献尚未匹配成功。"
-    />
+    <div v-if="!graph || !graph.nodes || graph.nodes.length === 0" class="empty-card">
+      当前资料还没有图谱数据，通常是因为参考文献尚未匹配成功。
+    </div>
 
     <div v-else class="graph-canvas">
       <svg :viewBox="`0 0 960 ${canvasHeight}`" preserveAspectRatio="xMidYMid meet">
         <defs>
           <marker id="arrow-head" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
-            <polygon points="0 0, 8 3.5, 0 7" fill="#355b46" />
+            <polygon points="0 0, 8 3.5, 0 7" fill="#9fb2c2" />
           </marker>
         </defs>
 
@@ -28,38 +27,27 @@
           :y1="edge.y1"
           :x2="edge.x2"
           :y2="edge.y2"
-          stroke="#355b46"
-          stroke-width="2.4"
+          stroke="#9fb2c2"
+          stroke-width="2"
           stroke-linecap="round"
           marker-end="url(#arrow-head)"
-          opacity="0.85"
         />
 
-        <g v-for="node in layoutNodes" :key="node.paperId" :transform="`translate(${node.x - 120}, ${node.y - 36})`">
+        <g v-for="node in layoutNodes" :key="node.paperId" :transform="`translate(${node.x - 90}, ${node.y - 34})`">
           <rect
-            width="240"
-            height="72"
-            rx="20"
-            :fill="node.highlighted ? '#355b46' : '#f7f3e8'"
-            :stroke="node.highlighted ? '#355b46' : '#c7d2c4'"
-            stroke-width="2"
+            :width="node.highlighted ? 200 : 180"
+            height="68"
+            rx="9"
+            :fill="node.highlighted ? '#eef4f9' : '#ffffff'"
+            :stroke="node.highlighted ? '#a9bed0' : '#d8d5cc'"
+            stroke-width="1.5"
           />
-          <text
-            x="18"
-            y="30"
-            :fill="node.highlighted ? '#f8fbf6' : '#243126'"
-            font-size="16"
-            font-weight="700"
-          >
+          <text x="12" y="28" fill="#202124" font-size="13" font-weight="700">
             {{ truncateTitle(node.title) }}
           </text>
-          <text
-            x="18"
-            y="54"
-            :fill="node.highlighted ? '#dfe9df' : '#5d6d60'"
-            font-size="13"
-          >
+          <text x="12" y="48" fill="#6b7280" font-size="12">
             {{ node.publicationYear || '年份未知' }}
+            <tspan v-if="node.highlighted"> · 当前论文</tspan>
           </text>
         </g>
       </svg>
@@ -116,7 +104,7 @@ const layoutNodes = computed(() => {
     positionedNodes.push({ ...node, x: 190, y: 90 + index * 110 })
   })
   if (centerNode) {
-    positionedNodes.push({ ...centerNode, x: 480, y: canvasHeight.value / 2 })
+    positionedNodes.push({ ...centerNode, x: 480, y: canvasHeight.value / 2, highlighted: true })
   }
   outgoingNodes.forEach((node, index) => {
     positionedNodes.push({ ...node, x: 770, y: 90 + index * 110 })
@@ -135,9 +123,9 @@ const edgeSegments = computed(() => {
       }
       return {
         ...edge,
-        x1: sourceNode.x + 120,
+        x1: sourceNode.x + (sourceNode.highlighted ? 90 : 80),
         y1: sourceNode.y,
-        x2: targetNode.x - 120,
+        x2: targetNode.x - (targetNode.highlighted ? 90 : 80),
         y2: targetNode.y,
       }
     })
@@ -148,41 +136,33 @@ function truncateTitle(title) {
   if (!title) {
     return '未命名资料'
   }
-  return title.length > 26 ? `${title.slice(0, 25)}…` : title
+  return title.length > 28 ? `${title.slice(0, 27)}...` : title
 }
 </script>
 
 <style scoped>
 .graph-panel {
   display: grid;
-  gap: 18px;
+  gap: 14px;
 }
 
 .graph-header {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-}
-
-.graph-header h3 {
-  margin: 0;
-  font-size: 1.24rem;
-}
-
-.graph-note {
-  color: var(--muted-text);
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .graph-canvas {
-  width: 100%;
-  overflow-x: auto;
-  border-radius: 24px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background:
-    radial-gradient(circle at top left, rgba(240, 212, 116, 0.18), transparent 36%),
-    linear-gradient(180deg, rgba(247, 245, 236, 0.85), rgba(234, 242, 230, 0.9));
-  border: 1px solid rgba(44, 82, 65, 0.1);
-  padding: 18px;
+    linear-gradient(#efede8 1px, transparent 1px),
+    linear-gradient(90deg, #efede8 1px, transparent 1px),
+    #fff;
+  background-size: 32px 32px;
+  overflow-x: auto;
 }
 
 .graph-canvas svg {
@@ -190,10 +170,9 @@ function truncateTitle(title) {
   min-width: 820px;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 840px) {
   .graph-header {
     flex-direction: column;
-    align-items: flex-start;
   }
 }
 </style>

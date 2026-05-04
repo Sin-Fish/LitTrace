@@ -1,137 +1,140 @@
 <template>
   <div class="page-stack">
-    <section class="hero-card">
-      <div class="hero-copy">
-        <p class="eyebrow">Overview</p>
-        <h3>先从主页分发功能，再回到资料本身。</h3>
-        <p>
-          首页负责把资料库、上传入口、处理队列和推荐发现组织成一条清晰的主流程。你可以先进入资料库，也可以从这里直接发起上传。
+    <header class="page-header">
+      <div>
+        <h1>首页</h1>
+        <p class="desc">
+          管理 PDF、解析引用关系，并基于原文进行问答。这里不是宣传页，而是进入阅读和处理任务的工作台。
         </p>
-        <div class="hero-actions">
-          <el-button type="primary" @click="goLibrary">进入资料库</el-button>
-          <el-button plain @click="openUploadFlow">上传资料</el-button>
-        </div>
+      </div>
+      <span class="route-pill">/home</span>
+    </header>
+
+    <div class="home-grid">
+      <div class="column-grid">
+        <section class="workbench">
+          <div class="workbench-title">
+            <div>
+              <h1>学术资料库</h1>
+              <p class="desc">
+                最近阅读、上传状态、待处理资料集中在这里。真正的操作入口仍然是资料库和详情页。
+              </p>
+            </div>
+
+            <div class="quick-actions">
+              <button class="app-btn" type="button" @click="openUploadFlow">上传 PDF</button>
+              <button class="app-btn secondary" type="button" @click="goLibrary">进入资料库</button>
+              <button class="app-btn secondary" type="button" @click="goTasks">查看队列</button>
+            </div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric">
+              <div class="metric-value">{{ papers.totalItems }}</div>
+              <div class="metric-label">资料总数</div>
+            </div>
+            <div class="metric">
+              <div class="metric-value">{{ readyPaperCount }}</div>
+              <div class="metric-label">解析完成</div>
+            </div>
+            <div class="metric">
+              <div class="metric-value">{{ taskCounts.processing }}</div>
+              <div class="metric-label">处理中</div>
+            </div>
+            <div class="metric">
+              <div class="metric-value">{{ taskCounts.failed }}</div>
+              <div class="metric-label">失败任务</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>最近阅读</h2>
+            <button class="app-btn ghost" type="button" @click="goLibrary">全部资料</button>
+          </div>
+
+          <div v-if="recentPapers.length > 0" class="list">
+            <button
+              v-for="paper in recentPapers"
+              :key="paper.id"
+              class="item item-button"
+              type="button"
+              @click="goPaperDetail(paper.id)"
+            >
+              <div>
+                <div class="title">{{ paper.title }}</div>
+                <div class="meta">{{ paper.authors || '作者待补充' }}</div>
+              </div>
+              <span class="status-chip" :class="getParseStatusMeta(paper.parseStatus).className">
+                {{ getParseStatusMeta(paper.parseStatus).label }}
+              </span>
+            </button>
+          </div>
+
+          <div v-else class="empty-card">还没有资料，先上传一批 PDF。</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>待处理</h2>
+              <small>最近上传与失败任务</small>
+            </div>
+          </div>
+
+          <div v-if="homeTasks.length > 0" class="list">
+            <div v-for="task in homeTasks" :key="task.id" class="item">
+              <div>
+                <div class="title">{{ task.paperTitle || '待生成资料记录' }}</div>
+                <div class="meta">
+                  {{ task.errorMessage || `${formatDateTime(task.createdAt)} · 等待或执行解析任务` }}
+                </div>
+              </div>
+              <span class="status-chip" :class="getTaskStatusMeta(task.status).className">
+                {{ getTaskStatusMeta(task.status).label }}
+              </span>
+            </div>
+          </div>
+
+          <div v-else class="empty-card">暂无处理任务。</div>
+        </section>
       </div>
 
-      <div class="hero-metrics">
-        <article class="metric-card">
-          <span>资料总数</span>
-          <strong>{{ papers.totalItems }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>近期已完成</span>
-          <strong>{{ readyPaperCount }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>处理中任务</span>
-          <strong>{{ taskCounts.processing }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>失败任务</span>
-          <strong>{{ taskCounts.failed }}</strong>
-        </article>
-      </div>
-    </section>
-
-    <section class="panel-grid">
-      <article class="panel-card action-panel">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Flow Entry</p>
-            <h3>功能入口</h3>
-          </div>
-        </div>
-        <div class="action-grid">
-          <button class="action-tile" @click="goLibrary">
-            <strong>资料库</strong>
-            <span>浏览资料、筛选关键词、打开详情页。</span>
-          </button>
-          <button class="action-tile" @click="openUploadFlow">
-            <strong>上传资料</strong>
-            <span>批量导入 PDF，创建解析任务并查看队列。</span>
-          </button>
-          <button class="action-tile" @click="goTasks">
-            <strong>处理队列</strong>
-            <span>查看排队、处理中、成功和失败任务。</span>
-          </button>
-          <button class="action-tile" @click="goDiscover">
-            <strong>推荐发现</strong>
-            <span>基于资料库主题生成推荐占位。</span>
-          </button>
-        </div>
-      </article>
-
-      <article class="panel-card">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Recent Papers</p>
-            <h3>最近资料</h3>
-          </div>
-          <el-button text @click="goLibrary">查看全部</el-button>
-        </div>
-        <div class="paper-list">
-          <button
-            v-for="paper in recentPapers"
-            :key="paper.id"
-            class="paper-row"
-            @click="goPaperDetail(paper.id)"
-          >
+      <aside class="column-grid">
+        <section class="panel">
+          <div class="panel-head">
             <div>
-              <strong>{{ paper.title }}</strong>
-              <p>{{ safeExcerpt(paper.aiSummary || paper.authors, 90) }}</p>
+              <h2>可能相关</h2>
+              <small>占位</small>
             </div>
-            <el-tag :type="getParseStatusMeta(paper.parseStatus).type" round>
-              {{ getParseStatusMeta(paper.parseStatus).label }}
-            </el-tag>
-          </button>
-          <el-empty v-if="recentPapers.length === 0" description="还没有资料，先上传一批 PDF。" />
-        </div>
-      </article>
-    </section>
+          </div>
 
-    <section class="panel-grid">
-      <article class="panel-card">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Queue</p>
-            <h3>处理动态</h3>
+          <div class="recommendation-list">
+            <article v-for="item in recommendationCards" :key="item.title" class="recommendation-card">
+              <div class="recommendation-top">
+                <span class="tag-chip primary">{{ item.kind }}</span>
+                <span class="recommendation-source">{{ item.source }}</span>
+              </div>
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.reason }}</p>
+            </article>
           </div>
-          <el-button text @click="goTasks">进入处理队列</el-button>
-        </div>
-        <div class="task-list">
-          <div v-for="task in recentTasks" :key="task.id" class="task-item">
-            <div>
-              <strong>{{ task.paperTitle }}</strong>
-              <p>{{ formatDateTime(task.createdAt) }}</p>
-            </div>
-            <el-tag :type="getTaskStatusMeta(task.status).type" round>
-              {{ getTaskStatusMeta(task.status).label }}
-            </el-tag>
-          </div>
-          <el-empty v-if="recentTasks.length === 0" description="暂无处理任务。" />
-        </div>
-      </article>
+        </section>
 
-      <article class="panel-card recommendation-panel">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Placeholder</p>
-            <h3>推荐栏</h3>
+        <section class="panel pad">
+          <h2>推荐接口预留</h2>
+          <p class="desc">
+            首页只需要聚合接口：最近资料、最近任务、统计信息。推荐接口可以先返回空数组，前端显示空状态即可。
+          </p>
+          <div class="tags">
+            <span class="tag-chip primary">/api/home</span>
+            <span class="tag-chip primary">/api/tasks/recent</span>
+            <span class="tag-chip primary">/api/recommendations</span>
           </div>
-          <span class="placeholder-note">后续可接入真实推荐服务</span>
-        </div>
-        <div class="recommendation-list">
-          <article v-for="item in recommendationCards" :key="item.title" class="recommendation-card">
-            <div class="recommendation-top">
-              <el-tag size="small" effect="plain" round>{{ item.kind }}</el-tag>
-              <span>{{ item.source }}</span>
-            </div>
-            <strong>{{ item.title }}</strong>
-            <p>{{ item.reason }}</p>
-          </article>
-        </div>
-      </article>
-    </section>
+        </section>
+      </aside>
+    </div>
 
     <UploadFlowDialog v-model="uploadDialogVisible" @uploaded="handleUploaded" />
   </div>
@@ -147,7 +150,6 @@ import {
   formatDateTime,
   getParseStatusMeta,
   getTaskStatusMeta,
-  safeExcerpt,
   summarizeTaskCounts,
 } from '@/utils/papers'
 
@@ -159,18 +161,22 @@ const papers = ref({
   totalItems: 0,
   totalPages: 0,
   pageNumber: 0,
-  pageSize: 8,
+  pageSize: 24,
 })
 const tasks = ref([])
 
 const recentPapers = computed(() => papers.value.items.slice(0, 5))
-const recentTasks = computed(() => tasks.value.slice(0, 6))
+const homeTasks = computed(() => {
+  const prioritized = tasks.value.filter((task) => task.status !== 'SUCCESS')
+  return prioritized.slice(0, 4)
+})
 const readyPaperCount = computed(() => papers.value.items.filter((paper) => paper.parseStatus === 'READY').length)
 const taskCounts = computed(() => summarizeTaskCounts(tasks.value))
 
 const recommendationCards = computed(() => {
   const keywords = recentPapers.value.flatMap((paper) => paper.keywords || []).filter(Boolean)
   const topKeywords = [...new Set(keywords)].slice(0, 3)
+
   if (topKeywords.length === 0) {
     return [
       {
@@ -185,7 +191,7 @@ const recommendationCards = computed(() => {
   return topKeywords.map((keyword, index) => ({
     kind: index % 2 === 0 ? '推荐论文' : '推荐图书',
     source: `资料库关键词 · ${keyword}`,
-    title: index % 2 === 0 ? `继续扩展 "${keyword}" 方向的相关论文` : `补一本文献导读或研究方法相关书籍`,
+    title: index % 2 === 0 ? `继续扩展 "${keyword}" 方向的相关论文` : `围绕 "${keyword}" 补一条方法论或综述阅读线`,
     reason: `当前资料库已经出现 "${keyword}" 主题，后续可以按该主题生成更精细的推荐结果。`,
   }))
 })
@@ -195,7 +201,7 @@ onMounted(async () => {
 })
 
 async function fetchPapers() {
-  papers.value = await listPapers({ page: 0, size: 8 })
+  papers.value = await listPapers({ page: 0, size: 24 })
 }
 
 async function fetchTasks() {
@@ -209,10 +215,6 @@ function goLibrary() {
 
 function goTasks() {
   router.push({ name: 'tasks' })
-}
-
-function goDiscover() {
-  router.push({ name: 'discover' })
 }
 
 function goPaperDetail(paperId) {
@@ -229,192 +231,65 @@ async function handleUploaded() {
 </script>
 
 <style scoped>
-.page-stack {
+.home-grid {
   display: grid;
-  gap: 22px;
-}
-
-.hero-card,
-.panel-card {
-  border-radius: 30px;
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  background: rgba(255, 252, 246, 0.86);
-  box-shadow: 0 18px 40px rgba(44, 82, 65, 0.08);
-}
-
-.hero-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: 24px;
-  padding: 30px;
-}
-
-.hero-copy h3 {
-  margin: 0;
-  font-size: clamp(1.8rem, 2.2vw, 2.5rem);
-  line-height: 1.14;
-}
-
-.hero-copy p:last-of-type {
-  margin: 14px 0 0;
-  color: var(--muted-text);
-  line-height: 1.8;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.hero-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
   gap: 14px;
 }
 
-.metric-card,
-.recommendation-card {
-  padding: 18px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(246, 242, 232, 0.92), rgba(234, 241, 231, 0.9));
-  border: 1px solid rgba(44, 82, 65, 0.08);
-}
-
-.metric-card span {
-  display: block;
-  margin-bottom: 10px;
-  color: var(--muted-text);
-}
-
-.metric-card strong {
-  font-size: 34px;
-}
-
-.panel-grid {
+.column-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-}
-
-.panel-card {
-  padding: 24px;
-}
-
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: flex-start;
-  margin-bottom: 18px;
-}
-
-.section-heading h3 {
-  margin: 0;
-  font-size: 1.3rem;
-}
-
-.action-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
-.action-tile,
-.paper-row {
-  width: 100%;
-  text-align: left;
-  border: 1px solid rgba(44, 82, 65, 0.09);
-  background: rgba(255, 255, 255, 0.72);
-  border-radius: 22px;
-  padding: 18px;
-  cursor: pointer;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.action-tile:hover,
-.paper-row:hover {
-  transform: translateY(-1px);
-  border-color: rgba(53, 91, 70, 0.18);
-  box-shadow: 0 14px 26px rgba(44, 82, 65, 0.08);
-}
-
-.action-tile strong,
-.paper-row strong,
-.task-item strong,
-.recommendation-card strong {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 1rem;
-}
-
-.action-tile span,
-.paper-row p,
-.task-item p,
-.recommendation-card p,
-.placeholder-note {
-  color: var(--muted-text);
-  line-height: 1.65;
-}
-
-.paper-list,
-.task-list,
 .recommendation-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  padding: 14px;
 }
 
-.paper-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  align-items: center;
+.recommendation-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
 }
 
-.task-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  padding: 16px 18px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(44, 82, 65, 0.08);
+.recommendation-card h3 {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.recommendation-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
 }
 
 .recommendation-top {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
-  margin-bottom: 14px;
-  color: var(--muted-text);
-  font-size: 13px;
+  margin-bottom: 10px;
 }
 
-@media (max-width: 1100px) {
-  .hero-card,
-  .panel-grid {
-    grid-template-columns: 1fr;
-  }
+.recommendation-source {
+  color: var(--muted);
+  font-size: 12px;
 }
 
-@media (max-width: 720px) {
-  .hero-card,
-  .panel-card {
-    padding: 20px;
-  }
-
-  .hero-metrics,
-  .action-grid {
+@media (max-width: 1160px) {
+  .home-grid {
     grid-template-columns: 1fr;
-  }
-
-  .hero-actions,
-  .paper-row,
-  .task-item {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 </style>

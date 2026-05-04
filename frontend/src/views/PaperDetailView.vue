@@ -1,137 +1,140 @@
 <template>
   <div class="page-stack">
-    <section v-if="loading.detail" class="panel-card loading-card">
+    <header class="page-header">
+      <div>
+        <h1>资料详情</h1>
+        <p class="desc">
+          详情页承载结构化信息。概览、图谱、问答、参考文献分开，避免把所有模块纵向堆满。
+        </p>
+      </div>
+      <span class="route-pill">/library/:id</span>
+    </header>
+
+    <section v-if="loading.detail" class="panel pad">
       <el-skeleton animated :rows="8" />
     </section>
 
-    <section v-if="paper" class="detail-hero">
-      <div class="hero-main">
-        <p class="eyebrow">Paper Detail</p>
-        <h3>{{ paper.title }}</h3>
-        <p class="hero-meta">
-          {{ paper.authors || '作者待补充' }}
-          <span v-if="paper.publicationYear"> · {{ paper.publicationYear }}</span>
-          <span v-if="paper.venue"> · {{ paper.venue }}</span>
-        </p>
-        <p class="hero-summary">{{ safeExcerpt(paper.aiSummary || paper.abstractText, 180) }}</p>
-        <div class="hero-actions">
-          <el-button plain @click="goLibrary">返回资料库</el-button>
-          <el-button plain @click="openEditDialog">修正信息</el-button>
-          <el-button type="primary" @click="goReader">查看原文</el-button>
-        </div>
-      </div>
-
-      <div class="hero-side">
-        <div class="meta-stat">
-          <span>解析状态</span>
-          <el-tag :type="getParseStatusMeta(paper.parseStatus).type" round>
-            {{ getParseStatusMeta(paper.parseStatus).label }}
-          </el-tag>
-        </div>
-        <div class="meta-stat">
-          <span>切片数</span>
-          <strong>{{ paper.chunkCount }}</strong>
-        </div>
-        <div class="meta-stat">
-          <span>出边 / 入边</span>
-          <strong>{{ paper.outboundCitationCount }} / {{ paper.inboundCitationCount }}</strong>
-        </div>
-        <div class="meta-stat">
-          <span>最近更新</span>
-          <strong class="small">{{ formatDateTime(paper.updatedAt) }}</strong>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="paper" class="panel-card">
-      <el-tabs v-model="activeTab" class="detail-tabs">
-        <el-tab-pane label="概览" name="overview">
-          <div class="overview-grid">
-            <article class="summary-card">
-              <h4>阅读梗概</h4>
-              <p>{{ paper.aiSummary || '当前资料还没有生成结构化阅读梗概。' }}</p>
-            </article>
-            <article class="summary-card">
-              <h4>研究问题</h4>
-              <p>{{ paper.summaryProblem || '暂无' }}</p>
-            </article>
-            <article class="summary-card">
-              <h4>核心方法</h4>
-              <p>{{ paper.summaryMethod || '暂无' }}</p>
-            </article>
-            <article class="summary-card">
-              <h4>主要结论</h4>
-              <p>{{ paper.summaryConclusion || '暂无' }}</p>
-            </article>
-            <article class="summary-card overview-wide">
-              <h4>阅读价值</h4>
-              <p>{{ paper.summaryValue || '暂无' }}</p>
-            </article>
-            <article class="summary-card overview-wide">
-              <h4>基础元数据</h4>
-              <div class="metadata-grid">
-                <div>
-                  <span>原始文件</span>
-                  <strong>{{ paper.originalFileName }}</strong>
-                </div>
-                <div>
-                  <span>关键词</span>
-                  <div class="keyword-row">
-                    <span v-for="keyword in paper.keywords" :key="keyword" class="keyword-pill">{{ keyword }}</span>
-                    <span v-if="paper.keywords.length === 0" class="muted-inline">暂无关键词</span>
-                  </div>
-                </div>
-                <div class="metadata-full">
-                  <span>原始摘要</span>
-                  <p>{{ paper.abstractText || '未提取到原始摘要。' }}</p>
-                </div>
-                <div v-if="paper.latestTask" class="metadata-full">
-                  <span>最近任务</span>
-                  <p>
-                    {{ getTaskStatusMeta(paper.latestTask.status).label }}
-                    · {{ formatDateTime(paper.latestTask.createdAt) }}
-                  </p>
-                </div>
-              </div>
-            </article>
+    <template v-else-if="paper">
+      <section class="detail-top">
+        <div>
+          <div class="detail-title">{{ paper.title }}</div>
+          <div class="meta">
+            {{ paper.authors || '作者待补充' }}
+            <span v-if="paper.publicationYear"> · {{ paper.publicationYear }}</span>
+            <span v-if="paper.venue"> · {{ paper.venue }}</span>
+            · 来源：{{ paper.originalFileName || '用户上传 PDF' }}
+            · 解析状态：{{ getParseStatusMeta(paper.parseStatus).label }}
           </div>
-        </el-tab-pane>
+          <div class="tags">
+            <span
+              v-for="keyword in (paper.keywords || []).slice(0, 5)"
+              :key="keyword"
+              class="tag-chip primary"
+            >
+              {{ keyword }}
+            </span>
+            <span class="tag-chip" :class="getParseStatusMeta(paper.parseStatus).className">
+              {{ getParseStatusMeta(paper.parseStatus).label }}
+            </span>
+          </div>
+        </div>
 
-        <el-tab-pane label="图谱" name="graph">
-          <PaperGraphPanel :graph="graph" />
-        </el-tab-pane>
+        <div class="quick-actions">
+          <button class="app-btn" type="button" @click="goReader">查看原文</button>
+          <button class="app-btn secondary" type="button" @click="goLibrary">返回资料库</button>
+          <button class="app-btn secondary" type="button" @click="openEditDialog">修正信息</button>
+        </div>
+      </section>
 
-        <el-tab-pane label="问答" name="qa">
-          <PaperQaPanel :paper="paper" :answer="qaResult" :loading="loading.qa" @submit="handleAskQuestion" />
-        </el-tab-pane>
+      <div class="tabs">
+        <button
+          v-for="tab in tabs"
+          :key="tab.value"
+          type="button"
+          class="tab"
+          :class="{ active: activeTab === tab.value }"
+          @click="activeTab = tab.value"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
 
-        <el-tab-pane label="参考文献" name="references">
-          <div class="reference-head">
+      <section v-if="activeTab === 'overview'" class="summary-grid">
+        <article class="summary-box">
+          <h2>梗概</h2>
+          <p>{{ paper.aiSummary || '当前资料还没有生成结构化阅读梗概。' }}</p>
+        </article>
+        <article class="summary-box">
+          <h2>关键词</h2>
+          <div class="tags">
+            <span v-for="keyword in paper.keywords || []" :key="keyword" class="tag-chip primary">{{ keyword }}</span>
+            <span v-if="(paper.keywords || []).length === 0" class="meta">暂无关键词</span>
+          </div>
+        </article>
+        <article class="summary-box">
+          <h2>研究问题</h2>
+          <p>{{ paper.summaryProblem || '暂无' }}</p>
+        </article>
+        <article class="summary-box">
+          <h2>方法</h2>
+          <p>{{ paper.summaryMethod || '暂无' }}</p>
+        </article>
+        <article class="summary-box">
+          <h2>结论</h2>
+          <p>{{ paper.summaryConclusion || '暂无' }}</p>
+        </article>
+        <article class="summary-box">
+          <h2>阅读价值</h2>
+          <p>{{ paper.summaryValue || '暂无' }}</p>
+        </article>
+      </section>
+
+      <section v-else-if="activeTab === 'graph'" class="panel pad">
+        <PaperGraphPanel :graph="graph" />
+      </section>
+
+      <section v-else-if="activeTab === 'qa'" class="panel pad">
+        <PaperQaPanel :paper="paper" :answer="qaResult" :loading="loading.qa" @submit="handleAskQuestion" />
+      </section>
+
+      <section v-else class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>参考文献与匹配结果</h2>
+            <small>显式匹配成功后，会生成图谱中的引用边。</small>
+          </div>
+          <button class="app-btn ghost" type="button" @click="activeTab = 'graph'">查看图谱</button>
+        </div>
+
+        <div v-if="paper.references?.length" class="list">
+          <div
+            v-for="reference in paper.references"
+            :key="reference.id || reference.rawReference || reference.refTitle"
+            class="item reference-item"
+          >
             <div>
-              <h4>参考文献与匹配结果</h4>
-              <p>显式匹配成功后，会生成图谱中的引用边。</p>
+              <div class="title">{{ reference.refTitle || '未命名参考文献' }}</div>
+              <div class="meta">
+                {{ reference.refYear || '年份未知' }}
+                <span v-if="reference.matchedPaperTitle"> · 已匹配到：{{ reference.matchedPaperTitle }}</span>
+                <span v-else-if="reference.matchScore"> · 候选相似度：{{ reference.matchScore.toFixed(2) }}</span>
+              </div>
+              <div v-if="reference.rawReference" class="meta raw-reference">{{ reference.rawReference }}</div>
             </div>
-            <el-button plain @click="activeTab = 'graph'">查看图谱</el-button>
+            <span
+              class="status-chip"
+              :class="reference.matchedPaperTitle ? 'success' : reference.matchScore ? 'warning' : 'info'"
+            >
+              {{ reference.matchedPaperTitle ? 'matched' : reference.matchScore ? 'candidate' : 'raw' }}
+            </span>
           </div>
+        </div>
 
-          <el-table :data="paper.references" empty-text="当前资料还没有提取到参考文献。">
-            <el-table-column prop="refTitle" label="标题" min-width="240" show-overflow-tooltip />
-            <el-table-column prop="refYear" label="年份" width="90" />
-            <el-table-column label="匹配结果" min-width="220">
-              <template #default="{ row }">
-                <div class="match-cell">
-                  <strong>{{ row.matchedPaperTitle || '未匹配' }}</strong>
-                  <span v-if="row.matchScore">相似度 {{ row.matchScore.toFixed(2) }}</span>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column prop="rawReference" label="原始引用" min-width="260" show-overflow-tooltip />
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
-    </section>
+        <div v-else class="empty-card">当前资料还没有提取到参考文献。</div>
+      </section>
+    </template>
 
-    <el-empty v-else description="未找到对应资料，请返回资料库重新选择。" />
+    <div v-else class="empty-card">未找到对应资料，请返回资料库重新选择。</div>
 
     <el-dialog v-model="editDialogVisible" title="修正资料元数据" width="720px">
       <el-form :model="formState" label-position="top">
@@ -142,7 +145,7 @@
           <el-input v-model="formState.authors" />
         </el-form-item>
         <el-form-item label="年份">
-          <el-input-number v-model="formState.publicationYear" :min="1990" :max="2035" :controls="false" />
+          <el-input-number v-model="formState.publicationYear" :min="1900" :max="2035" :controls="false" />
         </el-form-item>
         <el-form-item label="来源">
           <el-input v-model="formState.venue" />
@@ -169,6 +172,7 @@
           <el-input v-model="formState.summaryValue" type="textarea" :rows="3" />
         </el-form-item>
       </el-form>
+
       <template #footer>
         <el-button @click="editDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="loading.save" @click="handleSavePaper">保存</el-button>
@@ -185,12 +189,7 @@ import { ElMessage } from 'element-plus'
 import PaperGraphPanel from '@/components/papers/PaperGraphPanel.vue'
 import PaperQaPanel from '@/components/papers/PaperQaPanel.vue'
 import { askQuestion, getPaperDetail, getPaperGraph, updatePaper } from '@/api/papers'
-import {
-  formatDateTime,
-  getParseStatusMeta,
-  getTaskStatusMeta,
-  safeExcerpt,
-} from '@/utils/papers'
+import { getParseStatusMeta } from '@/utils/papers'
 
 const props = defineProps({
   paperId: {
@@ -200,6 +199,13 @@ const props = defineProps({
 })
 
 const router = useRouter()
+
+const tabs = [
+  { value: 'overview', label: '概览' },
+  { value: 'graph', label: '图谱' },
+  { value: 'qa', label: '问答' },
+  { value: 'references', label: '参考文献' },
+]
 
 const paper = ref(null)
 const graph = ref(null)
@@ -219,6 +225,7 @@ watch(
   () => props.paperId,
   async () => {
     qaResult.value = null
+    activeTab.value = 'overview'
     await refreshPage()
   },
   { immediate: true },
@@ -288,7 +295,7 @@ async function handleAskQuestion(payload) {
   loading.qa = true
   try {
     qaResult.value = await askQuestion({
-      paperId: payload.scope === 'ENTIRE_LIBRARY' ? Number(props.paperId) : Number(props.paperId),
+      paperId: Number(props.paperId),
       scope: payload.scope,
       question: payload.question,
     })
@@ -315,189 +322,91 @@ function createFormState(currentPaper = null) {
 </script>
 
 <style scoped>
-.page-stack {
+.detail-top {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
   display: grid;
-  gap: 22px;
-}
-
-.loading-card {
-  padding: 28px;
-}
-
-.detail-hero,
-.panel-card {
-  padding: 26px;
-  border-radius: 30px;
-  background: rgba(255, 252, 246, 0.86);
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  box-shadow: 0 18px 40px rgba(44, 82, 65, 0.08);
-}
-
-.detail-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) 300px;
-  gap: 22px;
-}
-
-.hero-main h3 {
-  margin: 0;
-  font-size: clamp(1.8rem, 2.1vw, 2.5rem);
-  line-height: 1.18;
-}
-
-.hero-meta,
-.hero-summary {
-  color: var(--muted-text);
-  line-height: 1.8;
-}
-
-.hero-meta {
-  margin: 12px 0 0;
-}
-
-.hero-summary {
-  margin: 16px 0 0;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 22px;
-  flex-wrap: wrap;
-}
-
-.hero-side {
-  display: grid;
-  gap: 12px;
-}
-
-.meta-stat {
-  padding: 18px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(246, 242, 232, 0.92), rgba(234, 241, 231, 0.9));
-}
-
-.meta-stat span {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--muted-text);
-}
-
-.meta-stat strong {
-  font-size: 30px;
-}
-
-.meta-stat strong.small {
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.detail-tabs :deep(.el-tabs__header) {
-  margin-bottom: 18px;
-}
-
-.overview-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
 }
 
-.summary-card {
-  padding: 20px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.75);
-  border: 1px solid rgba(44, 82, 65, 0.08);
+.detail-title {
+  margin-bottom: 8px;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 760;
 }
 
-.summary-card h4,
-.reference-head h4 {
-  margin: 0 0 10px;
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-content: flex-start;
+  gap: 8px;
 }
 
-.summary-card p,
-.reference-head p,
-.metadata-grid p {
-  margin: 0;
-  color: var(--muted-text);
+.tabs {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.tab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 12px;
+}
+
+.summary-box {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.summary-box p {
+  margin-bottom: 0;
+  color: var(--text-soft);
   line-height: 1.75;
 }
 
-.overview-wide {
-  grid-column: 1 / -1;
+.reference-item {
+  align-items: flex-start;
 }
 
-.metadata-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+.raw-reference {
+  margin-top: 8px;
 }
 
-.metadata-grid span {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted-text);
-}
-
-.metadata-grid strong {
-  line-height: 1.6;
-}
-
-.metadata-full {
-  grid-column: 1 / -1;
-}
-
-.keyword-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.keyword-pill {
-  padding: 7px 10px;
-  border-radius: 999px;
-  background: rgba(53, 91, 70, 0.08);
-  color: var(--accent);
-  font-size: 12px;
-}
-
-.muted-inline {
-  color: var(--muted-text);
-}
-
-.reference-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  margin-bottom: 18px;
-}
-
-.match-cell strong {
-  display: block;
-  margin-bottom: 6px;
-}
-
-.match-cell span {
-  color: var(--muted-text);
-}
-
-@media (max-width: 1020px) {
-  .detail-hero,
-  .overview-grid,
-  .metadata-grid {
+@media (max-width: 1160px) {
+  .summary-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 720px) {
-  .detail-hero,
-  .panel-card {
-    padding: 20px;
+@media (max-width: 960px) {
+  .detail-top {
+    grid-template-columns: 1fr;
   }
 
-  .reference-head {
-    flex-direction: column;
-    align-items: stretch;
+  .quick-actions {
+    justify-content: flex-start;
   }
 }
 </style>

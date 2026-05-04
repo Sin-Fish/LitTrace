@@ -9,93 +9,95 @@
   >
     <template #header>
       <div class="dialog-header">
-        <p class="eyebrow">Upload Flow</p>
-        <h3>上传资料并查看处理队列</h3>
+        <h2>上传 PDF</h2>
+        <p class="desc">选择文件 -> 创建任务 -> 展示处理队列。</p>
       </div>
     </template>
 
+    <div class="steps">
+      <div class="step" :class="{ active: stage === 'select' }">1. 选择文件</div>
+      <div class="step" :class="{ active: stage === 'queue' }">2. 创建任务</div>
+      <div class="step" :class="{ active: stage === 'queue' }">3. 进入队列</div>
+    </div>
+
     <div v-if="stage === 'select'" class="dialog-body">
-      <p class="dialog-lead">
-        先把 PDF 放进资料库。创建任务后，你可以继续上传、查看处理队列，或者回到首页继续浏览。
-      </p>
+      <div class="drop">
+        <el-upload
+          action="#"
+          drag
+          multiple
+          accept=".pdf"
+          :auto-upload="false"
+          :file-list="fileList"
+          :on-change="handleFileChange"
+          :on-remove="handleFileRemove"
+          class="upload-dragger"
+        >
+          <el-icon class="upload-icon"><UploadFilled /></el-icon>
+          <div class="upload-title">拖拽 PDF 到这里</div>
+          <p class="desc">或点击选择文件。这里前端只做文件校验，解析任务交给后端异步处理。</p>
+        </el-upload>
+      </div>
 
-      <el-upload
-        action="#"
-        drag
-        multiple
-        accept=".pdf"
-        :auto-upload="false"
-        :file-list="fileList"
-        :on-change="handleFileChange"
-        :on-remove="handleFileRemove"
-        class="upload-dragger"
-      >
-        <el-icon class="upload-icon"><UploadFilled /></el-icon>
-        <div class="upload-text">拖拽 PDF 到这里，或点击选择文件</div>
-        <p class="upload-hint">当前支持批量上传，系统会自动创建解析任务。</p>
-      </el-upload>
-
-      <div class="file-pills" v-if="fileList.length > 0">
-        <span v-for="file in fileList" :key="file.uid" class="file-pill">{{ file.name }}</span>
+      <div v-if="fileList.length > 0" class="file-list">
+        <div v-for="file in fileList" :key="file.uid" class="file-row">
+          <div>
+            <b>{{ file.name }}</b>
+            <div class="meta">待创建解析任务</div>
+          </div>
+          <span class="status-chip info">ready</span>
+        </div>
       </div>
     </div>
 
     <div v-else class="dialog-body">
-      <el-alert
-        :title="`已创建 ${taskIds.length} 个解析任务，下面是当前处理进度。`"
-        type="success"
-        :closable="false"
-        show-icon
-      />
-
-      <div class="queue-summary">
-        <article class="summary-card">
-          <span>全部任务</span>
-          <strong>{{ taskIds.length }}</strong>
-        </article>
-        <article class="summary-card">
-          <span>处理中</span>
-          <strong>{{ queueStats.processing }}</strong>
-        </article>
-        <article class="summary-card">
-          <span>成功</span>
-          <strong>{{ queueStats.success }}</strong>
-        </article>
-        <article class="summary-card">
-          <span>失败</span>
-          <strong>{{ queueStats.failed }}</strong>
-        </article>
+      <div class="metric-row">
+        <div class="metric">
+          <div class="metric-value">{{ taskIds.length }}</div>
+          <div class="metric-label">全部任务</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ queueStats.processing }}</div>
+          <div class="metric-label">处理中</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ queueStats.success }}</div>
+          <div class="metric-label">成功</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ queueStats.failed }}</div>
+          <div class="metric-label">失败</div>
+        </div>
       </div>
 
-      <el-table :data="taskItems" max-height="320" empty-text="正在等待任务状态返回">
-        <el-table-column prop="paperTitle" label="资料标题" min-width="220" show-overflow-tooltip />
-        <el-table-column label="状态" width="120">
-          <template #default="{ row }">
-            <el-tag :type="getTaskStatusMeta(row.status).type" round>
-              {{ getTaskStatusMeta(row.status).label }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" min-width="180">
-          <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column prop="errorMessage" label="备注" min-width="220" show-overflow-tooltip />
-      </el-table>
+      <div v-if="taskItems.length > 0" class="list">
+        <div v-for="task in taskItems" :key="task.id" class="item">
+          <div>
+            <div class="title">{{ task.paperTitle || '待创建资料记录' }}</div>
+            <div class="meta">{{ formatDateTime(task.createdAt) }}</div>
+          </div>
+          <span class="status-chip" :class="getTaskStatusMeta(task.status).className">
+            {{ getTaskStatusMeta(task.status).label }}
+          </span>
+        </div>
+      </div>
+
+      <div v-else class="empty-card">正在等待任务状态返回。</div>
     </div>
 
     <template #footer>
-      <div class="dialog-footer" v-if="stage === 'select'">
-        <el-button @click="handleClose">取消</el-button>
-        <el-button type="primary" :loading="uploading" :disabled="fileList.length === 0" @click="submitFiles">
-          开始上传
-        </el-button>
+      <div v-if="stage === 'select'" class="dialog-footer">
+        <button class="app-btn secondary" type="button" @click="handleClose">取消</button>
+        <button class="app-btn" type="button" :disabled="fileList.length === 0 || uploading" @click="submitFiles">
+          {{ uploading ? '上传中' : '开始上传' }}
+        </button>
       </div>
 
-      <div class="dialog-footer" v-else>
-        <el-button @click="resetToSelect">继续上传</el-button>
-        <el-button plain @click="goLibrary">返回资料库</el-button>
-        <el-button plain @click="goHome">回到首页</el-button>
-        <el-button type="primary" @click="goTasks">查看处理队列</el-button>
+      <div v-else class="dialog-footer">
+        <button class="app-btn secondary" type="button" @click="resetToSelect">继续上传</button>
+        <button class="app-btn secondary" type="button" @click="goLibrary">返回资料库</button>
+        <button class="app-btn secondary" type="button" @click="goHome">回到首页</button>
+        <button class="app-btn" type="button" @click="goTasks">查看处理队列</button>
       </div>
     </template>
   </el-dialog>
@@ -233,95 +235,95 @@ function closeDialog() {
 </script>
 
 <style scoped>
-.dialog-header h3 {
-  margin: 6px 0 0;
-  font-size: 1.35rem;
+.dialog-header h2 {
+  margin-bottom: 4px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  overflow: hidden;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.step {
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  background: #fbfaf8;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.step:last-child {
+  border-right: 0;
+}
+
+.step.active {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .dialog-body {
   display: grid;
-  gap: 18px;
+  gap: 14px;
 }
 
-.dialog-lead {
-  margin: 0;
-  color: var(--muted-text);
-  line-height: 1.75;
+.drop {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: #fbfaf8;
+}
+
+.upload-dragger :deep(.el-upload),
+.upload-dragger :deep(.el-upload-dragger) {
+  width: 100%;
+  border: 0;
+  background: transparent;
 }
 
 .upload-dragger :deep(.el-upload-dragger) {
-  padding: 28px 20px;
-  border-radius: 24px;
-  border: 1px dashed rgba(44, 82, 65, 0.22);
-  background: rgba(250, 247, 240, 0.82);
+  padding: 22px;
 }
 
 .upload-icon {
   font-size: 36px;
-  color: var(--accent);
+  color: var(--primary);
 }
 
-.upload-text {
+.upload-title {
   margin-top: 10px;
-  font-size: 1rem;
+  font-size: 17px;
+  font-weight: 700;
 }
 
-.upload-hint {
-  margin: 8px 0 0;
-  color: var(--muted-text);
-}
-
-.file-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.file-pill {
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: rgba(53, 91, 70, 0.1);
-  color: var(--accent);
-  font-size: 13px;
-}
-
-.queue-summary {
+.file-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
 }
 
-.summary-card {
-  padding: 16px;
-  border-radius: 18px;
-  background: rgba(247, 244, 236, 0.82);
-  border: 1px solid rgba(44, 82, 65, 0.1);
-}
-
-.summary-card span {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--muted-text);
-}
-
-.summary-card strong {
-  font-size: 28px;
+.file-row {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
 }
 
 .dialog-footer {
   display: flex;
-  gap: 12px;
   justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 @media (max-width: 780px) {
-  .queue-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dialog-footer {
-    justify-content: stretch;
+  .steps {
+    grid-template-columns: 1fr;
   }
 }
 </style>

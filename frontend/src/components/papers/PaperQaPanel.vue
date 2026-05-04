@@ -1,60 +1,57 @@
 <template>
-  <section class="qa-panel">
-    <div class="qa-header">
-      <div>
-        <p class="eyebrow">RAG QA</p>
-        <h3>证据问答</h3>
+  <section class="qa-grid">
+    <div class="panel pad">
+      <h2>问答</h2>
+      <textarea
+        v-model="question"
+        class="toolbar-textarea"
+        placeholder="例如：这篇资料的核心方法是什么？它与被引用论文相比有什么差异？"
+      ></textarea>
+
+      <div class="toolbar qa-toolbar">
+        <div class="scope-field">
+          <select v-model="scope" class="toolbar-select">
+            <option value="CURRENT_PAPER">当前资料</option>
+            <option value="RELATED_PAPERS">关联资料</option>
+            <option value="ENTIRE_LIBRARY">全库问答</option>
+          </select>
+        </div>
+        <button class="app-btn" type="button" :disabled="loading" @click="submitQuestion">
+          {{ loading ? '提交中' : '发送' }}
+        </button>
       </div>
-      <el-select v-model="scope" class="scope-select">
-        <el-option label="当前资料" value="CURRENT_PAPER" />
-        <el-option label="关联资料" value="RELATED_PAPERS" />
-        <el-option label="全库问答" value="ENTIRE_LIBRARY" />
-      </el-select>
+
+      <div v-if="answer" class="message answer-box">
+        <h3>回答</h3>
+        <p>{{ answer.answer }}</p>
+      </div>
+
+      <div v-if="answer?.evidences?.length" class="evidence">
+        <div
+          v-for="evidence in answer.evidences"
+          :key="`${evidence.paperId}-${evidence.pageNo}-${evidence.score}`"
+          class="evidence-item"
+        >
+          <strong>{{ evidence.paperTitle }}</strong>
+          <p class="meta">
+            {{ evidence.sectionTitle || '正文切片' }}
+            <span v-if="evidence.pageNo"> · 第 {{ evidence.pageNo }} 页</span>
+            · 相关度 {{ evidence.score.toFixed(2) }}
+          </p>
+          <p>{{ evidence.excerpt }}</p>
+        </div>
+      </div>
     </div>
 
-    <el-input
-      v-model="question"
-      type="textarea"
-      :rows="4"
-      resize="none"
-      placeholder="例如：这篇资料的核心方法是什么？它与被引用论文相比有什么差异？"
-    />
-
-    <div class="qa-actions">
-      <span class="qa-note">回答会尽量附带证据片段，方便你回到原文核对。</span>
-      <el-button type="primary" :loading="loading" @click="submitQuestion">提交问题</el-button>
-    </div>
-
-    <template v-if="answer">
-      <article class="answer-card">
-        <h4>回答</h4>
-        <pre>{{ answer.answer }}</pre>
-      </article>
-
-      <article class="evidence-card">
-        <div class="evidence-header">
-          <h4>证据来源</h4>
-          <span>{{ answer.evidences.length }} 条</span>
-        </div>
-        <div class="evidence-list">
-          <div
-            v-for="evidence in answer.evidences"
-            :key="`${evidence.paperId}-${evidence.pageNo}-${evidence.score}`"
-            class="evidence-item"
-          >
-            <div class="evidence-title">
-              <strong>{{ evidence.paperTitle }}</strong>
-              <el-tag size="small" round>{{ evidence.score.toFixed(2) }}</el-tag>
-            </div>
-            <p class="evidence-meta">
-              {{ evidence.sectionTitle || '正文切片' }}
-              <span v-if="evidence.pageNo"> · 第 {{ evidence.pageNo }} 页</span>
-            </p>
-            <p class="evidence-body">{{ evidence.excerpt }}</p>
-          </div>
-        </div>
-      </article>
-    </template>
+    <aside class="panel pad">
+      <h2>问答范围</h2>
+      <p class="desc">回答会尽量附带证据来源。前端至少展示论文标题、页码或章节、相关文本片段。</p>
+      <div class="tags">
+        <span class="tag-chip primary">当前资料</span>
+        <span class="tag-chip">关联资料</span>
+        <span class="tag-chip">全库</span>
+      </div>
+    </aside>
   </section>
 </template>
 
@@ -95,6 +92,7 @@ function submitQuestion() {
     ElMessage.warning('请输入问题')
     return
   }
+
   emit('submit', {
     scope: scope.value,
     question: question.value.trim(),
@@ -103,97 +101,58 @@ function submitQuestion() {
 </script>
 
 <style scoped>
-.qa-panel {
+.qa-grid {
   display: grid;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 12px;
 }
 
-.qa-header {
-  display: flex;
+.qa-toolbar {
   justify-content: space-between;
-  gap: 16px;
-  align-items: center;
 }
 
-.qa-header h3,
-.answer-card h4,
-.evidence-card h4 {
+.scope-field {
+  min-width: 190px;
+}
+
+.message {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.answer-box p,
+.evidence-item p {
   margin: 0;
+  line-height: 1.75;
+  color: var(--text-soft);
 }
 
-.scope-select {
-  width: 180px;
-}
-
-.qa-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-}
-
-.qa-note,
-.evidence-meta,
-.evidence-header span {
-  color: var(--muted-text);
-}
-
-.answer-card,
-.evidence-card {
-  padding: 20px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(44, 82, 65, 0.1);
-}
-
-.answer-card pre {
-  margin: 14px 0 0;
-  white-space: pre-wrap;
-  font-family: inherit;
-  line-height: 1.85;
-}
-
-.evidence-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.evidence-list {
+.evidence {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .evidence-item {
-  padding: 16px;
-  border-radius: 18px;
-  background: rgba(242, 246, 238, 0.88);
+  padding: 8px 10px;
+  border-left: 3px solid #cbd5df;
+  background: #fbfaf8;
 }
 
-.evidence-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: center;
-}
-
-.evidence-body {
-  margin: 8px 0 0;
-  line-height: 1.75;
+@media (max-width: 1160px) {
+  .qa-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {
-  .qa-header,
-  .qa-actions,
-  .evidence-header,
-  .evidence-title {
+  .qa-toolbar {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
-  .scope-select {
+  .scope-field {
     width: 100%;
   }
 }

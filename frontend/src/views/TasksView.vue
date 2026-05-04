@@ -1,78 +1,105 @@
 <template>
   <div class="page-stack">
-    <section class="queue-hero">
+    <header class="page-header">
       <div>
-        <p class="eyebrow">Task Queue</p>
-        <h3>上传之后，先在这里确认处理状态。</h3>
-        <p>任务页独立出来以后，资料库和阅读页就不用背着一整块管理台，主流程会轻很多。</p>
+        <h1>处理队列</h1>
+        <p class="desc">独立页面展示排队中、处理中、成功、失败。失败任务可以重试，成功任务可以跳转详情。</p>
       </div>
-      <div class="queue-metrics">
-        <article class="metric-card">
-          <span>全部任务</span>
-          <strong>{{ stats.total }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>处理中</span>
-          <strong>{{ stats.processing }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>成功</span>
-          <strong>{{ stats.success }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>失败</span>
-          <strong>{{ stats.failed }}</strong>
-        </article>
+      <span class="route-pill">/tasks</span>
+    </header>
+
+    <section class="workbench">
+      <div class="workbench-title">
+        <div>
+          <h2>任务概览</h2>
+          <p class="desc">上传之后，先在这里确认处理状态。资料库和阅读页就不用背着一整块管理台。</p>
+        </div>
+
+        <button class="app-btn secondary" type="button" @click="fetchTasks">刷新</button>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric">
+          <div class="metric-value">{{ stats.total }}</div>
+          <div class="metric-label">全部任务</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ stats.processing }}</div>
+          <div class="metric-label">处理中</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ stats.success }}</div>
+          <div class="metric-label">成功</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ stats.failed }}</div>
+          <div class="metric-label">失败</div>
+        </div>
       </div>
     </section>
 
-    <section class="panel-card">
-      <div class="queue-toolbar">
-        <el-radio-group v-model="statusFilter" size="small">
-          <el-radio-button label="ALL">全部</el-radio-button>
-          <el-radio-button label="PENDING">排队中</el-radio-button>
-          <el-radio-button label="PROCESSING">处理中</el-radio-button>
-          <el-radio-button label="SUCCESS">成功</el-radio-button>
-          <el-radio-button label="FAILED">失败</el-radio-button>
-        </el-radio-group>
-        <el-button plain @click="fetchTasks">刷新队列</el-button>
+    <div class="toolbar">
+      <div class="segmented">
+        <button
+          v-for="filter in filters"
+          :key="filter.value"
+          type="button"
+          :class="{ active: statusFilter === filter.value }"
+          @click="statusFilter = filter.value"
+        >
+          {{ filter.label }}
+        </button>
       </div>
+    </div>
 
-      <el-table :data="filteredTasks" v-loading="loading" empty-text="当前没有解析任务。">
-        <el-table-column label="资料标题" min-width="260">
-          <template #default="{ row }">
-            <button class="paper-link" @click="goPaperDetail(row.paperId)">{{ row.paperTitle }}</button>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="120">
-          <template #default="{ row }">
-            <el-tag :type="getTaskStatusMeta(row.status).type" round>
-              {{ getTaskStatusMeta(row.status).label }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" min-width="180">
-          <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column prop="finishedAt" label="完成时间" min-width="180">
-          <template #default="{ row }">{{ formatDateTime(row.finishedAt) }}</template>
-        </el-table-column>
-        <el-table-column prop="errorMessage" label="备注" min-width="220" show-overflow-tooltip />
-        <el-table-column label="操作" width="130">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.status === 'FAILED'"
-              link
-              type="primary"
-              :loading="retryingTaskId === row.id"
-              @click="handleRetryTask(row.id)"
-            >
-              重新解析
-            </el-button>
-            <span v-else class="muted-inline">-</span>
-          </template>
-        </el-table-column>
-      </el-table>
+    <section class="panel pad">
+      <table v-if="filteredTasks.length > 0" class="app-table">
+        <thead>
+          <tr>
+            <th>资料</th>
+            <th style="width: 110px;">状态</th>
+            <th style="width: 160px;">进度</th>
+            <th style="width: 180px;">更新时间</th>
+            <th>备注</th>
+            <th style="width: 120px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="task in filteredTasks" :key="task.id">
+            <td>
+              <button class="title-link" type="button" @click="goPaperDetail(task.paperId)">
+                {{ task.paperTitle || '待创建资料记录' }}
+              </button>
+            </td>
+            <td>
+              <span class="status-chip" :class="getTaskStatusMeta(task.status).className">
+                {{ getTaskStatusMeta(task.status).label }}
+              </span>
+            </td>
+            <td>
+              <div class="progress-bar"><span :style="{ width: `${taskProgress(task.status)}%` }"></span></div>
+            </td>
+            <td class="meta">{{ formatDateTime(task.finishedAt || task.updatedAt || task.createdAt) }}</td>
+            <td class="meta">{{ task.errorMessage || '-' }}</td>
+            <td>
+              <button
+                v-if="task.status === 'FAILED'"
+                class="app-btn danger small"
+                type="button"
+                :disabled="retryingTaskId === task.id"
+                @click="handleRetryTask(task.id)"
+              >
+                {{ retryingTaskId === task.id ? '重试中' : '重试' }}
+              </button>
+              <button v-else class="app-btn ghost small" type="button" @click="goPaperDetail(task.paperId)">
+                详情
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div v-else class="empty-card">当前没有解析任务。</div>
     </section>
   </div>
 </template>
@@ -91,6 +118,14 @@ const tasks = ref([])
 const loading = ref(false)
 const retryingTaskId = ref(null)
 const statusFilter = ref('ALL')
+
+const filters = [
+  { value: 'ALL', label: '全部' },
+  { value: 'PENDING', label: '排队中' },
+  { value: 'PROCESSING', label: '处理中' },
+  { value: 'SUCCESS', label: '成功' },
+  { value: 'FAILED', label: '失败' },
+]
 
 const filteredTasks = computed(() =>
   statusFilter.value === 'ALL'
@@ -128,7 +163,20 @@ async function fetchTasks() {
 }
 
 function goPaperDetail(paperId) {
+  if (!paperId) {
+    return
+  }
   router.push({ name: 'paper-detail', params: { paperId } })
+}
+
+function taskProgress(status) {
+  if (status === 'SUCCESS' || status === 'FAILED') {
+    return 100
+  }
+  if (status === 'PROCESSING') {
+    return 66
+  }
+  return 18
 }
 
 async function handleRetryTask(taskId) {
@@ -144,99 +192,22 @@ async function handleRetryTask(taskId) {
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 22px;
-}
-
-.queue-hero,
-.panel-card {
-  padding: 24px;
-  border-radius: 28px;
-  background: rgba(255, 252, 246, 0.86);
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  box-shadow: 0 18px 38px rgba(44, 82, 65, 0.07);
-}
-
-.queue-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
-  gap: 22px;
-}
-
-.queue-hero h3 {
-  margin: 0;
-  font-size: 1.45rem;
-}
-
-.queue-hero p:last-of-type {
-  margin: 12px 0 0;
-  color: var(--muted-text);
-  line-height: 1.75;
-}
-
-.queue-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.metric-card {
-  padding: 18px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(246, 242, 232, 0.92), rgba(234, 241, 231, 0.9));
-}
-
-.metric-card span {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--muted-text);
-}
-
-.metric-card strong {
-  font-size: 30px;
-}
-
-.queue-toolbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  margin-bottom: 18px;
-}
-
-.paper-link {
+.title-link {
   padding: 0;
   border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
+  background: transparent;
   text-align: left;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
 }
 
-.paper-link:hover {
-  text-decoration: underline;
+.title-link:hover {
+  color: var(--primary);
 }
 
-.muted-inline {
-  color: var(--muted-text);
-}
-
-@media (max-width: 960px) {
-  .queue-hero {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 720px) {
-  .queue-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .queue-metrics {
-    grid-template-columns: 1fr;
-  }
+.small {
+  min-height: 30px;
+  padding: 0 10px;
 }
 </style>

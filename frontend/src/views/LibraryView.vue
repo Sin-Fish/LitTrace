@@ -1,90 +1,122 @@
 <template>
   <div class="page-stack">
-    <section class="library-hero">
+    <header class="page-header">
       <div>
-        <p class="eyebrow">Repository</p>
-        <h3>先看资料库，再进入单篇资料的阅读与分析。</h3>
-        <p>
-          资料库负责承接浏览、筛选、上传与详情跳转。上传不会把你带离主流程，而是通过一个独立的上传流程层展示处理队列。
+        <h1>资料库</h1>
+        <p class="desc">
+          主入口页面。默认使用紧凑列表，适合论文管理；卡片视图作为补充，而不是主要展示形式。
         </p>
       </div>
-      <div class="library-metrics">
-        <article class="metric-card">
-          <span>资料总数</span>
-          <strong>{{ papers.totalItems }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>当前页</span>
-          <strong>{{ pageNumber }}</strong>
-        </article>
-      </div>
-    </section>
+      <span class="route-pill">/library</span>
+    </header>
 
-    <section class="filter-card">
-      <div class="filter-header">
-        <div>
-          <p class="eyebrow">Filter</p>
-          <h3>检索资料</h3>
-        </div>
-        <div class="filter-actions">
-          <el-radio-group v-model="viewMode" size="small">
-            <el-radio-button label="grid">卡片</el-radio-button>
-            <el-radio-button label="list">列表</el-radio-button>
-          </el-radio-group>
-          <el-button type="primary" @click="openUploadDialog">上传资料</el-button>
-        </div>
-      </div>
-
-      <div class="filter-form">
-        <el-input
+    <div class="toolbar library-toolbar">
+      <div class="field grow">
+        <input
           v-model="filters.keyword"
-          clearable
-          placeholder="搜索标题、作者、摘要关键词"
+          class="toolbar-input"
+          type="search"
+          placeholder="搜索标题、作者、年份、关键词"
           @keyup.enter="applyFilters"
         />
-        <el-input-number v-model="filters.year" :min="1990" :max="2035" :controls="false" placeholder="年份" />
-        <el-button plain @click="resetFilters">重置</el-button>
-        <el-button type="primary" @click="applyFilters">开始检索</el-button>
       </div>
-    </section>
 
-    <section v-if="viewMode === 'grid'" class="paper-grid">
-      <button v-for="paper in papers.items" :key="paper.id" class="paper-card" @click="goDetail(paper.id)">
-        <div class="paper-card-top">
-          <el-tag :type="getParseStatusMeta(paper.parseStatus).type" round>
-            {{ getParseStatusMeta(paper.parseStatus).label }}
-          </el-tag>
-          <span>{{ paper.publicationYear || '年份未知' }}</span>
-        </div>
-        <strong>{{ paper.title }}</strong>
-        <p>{{ paper.authors || '作者待补充' }}</p>
-        <p class="paper-summary">{{ safeExcerpt(paper.aiSummary || '当前资料还没有结构化摘要。', 120) }}</p>
-        <div class="keyword-row">
-          <span v-for="keyword in paper.keywords.slice(0, 4)" :key="keyword" class="keyword-pill">{{ keyword }}</span>
-        </div>
-      </button>
-      <el-empty v-if="papers.items.length === 0" description="还没有匹配到资料，试试换个关键词或者先上传 PDF。" />
-    </section>
-
-    <section v-else class="paper-list-card">
-      <div v-for="paper in papers.items" :key="paper.id" class="paper-list-row" @click="goDetail(paper.id)">
-        <div class="paper-list-main">
-          <strong>{{ paper.title }}</strong>
-          <p>{{ paper.authors || '作者待补充' }}</p>
-          <p>{{ safeExcerpt(paper.aiSummary || '当前资料还没有结构化摘要。', 150) }}</p>
-        </div>
-        <div class="paper-list-side">
-          <el-tag :type="getParseStatusMeta(paper.parseStatus).type" round>
-            {{ getParseStatusMeta(paper.parseStatus).label }}
-          </el-tag>
-          <span>{{ paper.publicationYear || '未知年份' }}</span>
-        </div>
+      <div class="field year-field">
+        <input
+          v-model="yearInput"
+          class="toolbar-input"
+          type="number"
+          min="1900"
+          max="2035"
+          placeholder="年份"
+          @keyup.enter="applyFilters"
+        />
       </div>
-      <el-empty v-if="papers.items.length === 0" description="还没有匹配到资料，试试换个关键词或者先上传 PDF。" />
-    </section>
 
-    <section class="pagination-card">
-      <span>共 {{ papers.totalItems }} 条资料</span>
+      <div class="segmented">
+        <button type="button" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">列表</button>
+        <button type="button" :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'">卡片</button>
+      </div>
+
+      <button class="app-btn secondary" type="button" @click="resetFilters">重置</button>
+      <button class="app-btn secondary" type="button" @click="applyFilters">检索</button>
+      <button class="app-btn" type="button" @click="openUploadDialog">上传</button>
+    </div>
+
+    <template v-if="viewMode === 'list'">
+      <table v-if="papers.items.length > 0" class="app-table">
+        <thead>
+          <tr>
+            <th style="width: 34%;">标题</th>
+            <th>作者</th>
+            <th style="width: 90px;">年份</th>
+            <th>关键词</th>
+            <th style="width: 110px;">状态</th>
+            <th style="width: 170px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="paper in papers.items" :key="paper.id">
+            <td>
+              <button class="title-link" type="button" @click="goDetail(paper.id)">{{ paper.title }}</button>
+              <div class="meta">{{ safeExcerpt(paper.aiSummary || paper.abstractText, 92) }}</div>
+            </td>
+            <td>{{ paper.authors || '作者待补充' }}</td>
+            <td>{{ paper.publicationYear || '-' }}</td>
+            <td>
+              <div class="tags compact">
+                <span v-for="keyword in (paper.keywords || []).slice(0, 3)" :key="keyword" class="tag-chip">
+                  {{ keyword }}
+                </span>
+                <span v-if="(paper.keywords || []).length === 0" class="meta">暂无</span>
+              </div>
+            </td>
+            <td>
+              <span class="status-chip" :class="getParseStatusMeta(paper.parseStatus).className">
+                {{ getParseStatusMeta(paper.parseStatus).label }}
+              </span>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button class="app-btn ghost" type="button" @click="goDetail(paper.id)">详情</button>
+                <button class="app-btn ghost" type="button" @click="goReader(paper.id)">原文</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div v-else class="empty-card">还没有匹配到资料，试试换个关键词或者先上传 PDF。</div>
+    </template>
+
+    <div v-else-if="papers.items.length > 0" class="card-grid">
+      <article v-for="paper in papers.items" :key="paper.id" class="paper-card">
+        <div class="card-top">
+          <span class="status-chip" :class="getParseStatusMeta(paper.parseStatus).className">
+            {{ getParseStatusMeta(paper.parseStatus).label }}
+          </span>
+          <span class="meta">{{ paper.publicationYear || '年份未知' }}</span>
+        </div>
+
+        <h3>{{ paper.title }}</h3>
+        <p class="meta">{{ paper.authors || '作者待补充' }}</p>
+        <p class="card-summary">{{ safeExcerpt(paper.aiSummary || paper.abstractText, 110) }}</p>
+
+        <div class="tags">
+          <span v-for="keyword in (paper.keywords || []).slice(0, 4)" :key="keyword" class="tag-chip">{{ keyword }}</span>
+        </div>
+
+        <div class="card-foot">
+          <button class="app-btn ghost" type="button" @click="goDetail(paper.id)">详情</button>
+          <button class="app-btn ghost" type="button" @click="goReader(paper.id)">原文</button>
+        </div>
+      </article>
+    </div>
+
+    <div v-else class="empty-card">还没有匹配到资料，试试换个关键词或者先上传 PDF。</div>
+
+    <div class="pagination-row">
+      <span class="meta">共 {{ papers.totalItems }} 条资料</span>
       <el-pagination
         layout="prev, pager, next"
         :total="papers.totalItems"
@@ -92,7 +124,7 @@
         :current-page="pageNumber"
         @current-change="handlePageChange"
       />
-    </section>
+    </div>
 
     <UploadFlowDialog v-model="uploadDialogVisible" @uploaded="handleUploaded" />
   </div>
@@ -122,7 +154,8 @@ const filters = reactive({
   year: route.query.year ? Number(route.query.year) : null,
 })
 
-const viewMode = ref(route.query.view === 'list' ? 'list' : 'grid')
+const yearInput = ref(filters.year || '')
+const viewMode = ref(route.query.view === 'grid' ? 'grid' : 'list')
 const uploadDialogVisible = ref(route.query.upload === '1')
 
 const pageNumber = computed(() => Number(route.query.page || 1))
@@ -132,7 +165,8 @@ watch(
   async (query) => {
     filters.keyword = typeof query.keyword === 'string' ? query.keyword : ''
     filters.year = query.year ? Number(query.year) : null
-    viewMode.value = query.view === 'list' ? 'list' : 'grid'
+    yearInput.value = filters.year || ''
+    viewMode.value = query.view === 'grid' ? 'grid' : 'list'
     uploadDialogVisible.value = query.upload === '1'
     await fetchPapers()
   },
@@ -168,10 +202,11 @@ async function fetchPapers() {
 }
 
 function applyFilters() {
+  filters.year = yearInput.value ? Number(yearInput.value) : null
   router.push({
     name: 'library',
     query: {
-      keyword: filters.keyword?.trim() || undefined,
+      keyword: filters.keyword.trim() || undefined,
       year: filters.year || undefined,
       page: 1,
       view: viewMode.value,
@@ -182,6 +217,7 @@ function applyFilters() {
 function resetFilters() {
   filters.keyword = ''
   filters.year = null
+  yearInput.value = ''
   router.push({
     name: 'library',
     query: {
@@ -205,12 +241,17 @@ function goDetail(paperId) {
   router.push({ name: 'paper-detail', params: { paperId } })
 }
 
+function goReader(paperId) {
+  router.push({ name: 'paper-reader', params: { paperId } })
+}
+
 function openUploadDialog() {
   uploadDialogVisible.value = true
   router.replace({
     name: 'library',
     query: {
       ...route.query,
+      view: viewMode.value,
       upload: '1',
     },
   })
@@ -222,194 +263,110 @@ async function handleUploaded() {
 </script>
 
 <style scoped>
-.page-stack {
+.library-toolbar {
+  margin-bottom: 0;
+}
+
+.field {
+  min-width: 180px;
+}
+
+.field.grow {
+  flex: 1;
+  min-width: 260px;
+}
+
+.year-field {
+  max-width: 120px;
+}
+
+.title-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-weight: 700;
+}
+
+.title-link:hover {
+  color: var(--primary);
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.tags.compact {
+  margin-top: 0;
+}
+
+.card-grid {
   display: grid;
-  gap: 22px;
-}
-
-.library-hero,
-.filter-card,
-.paper-list-card,
-.pagination-card {
-  padding: 24px;
-  border-radius: 28px;
-  background: rgba(255, 252, 246, 0.86);
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  box-shadow: 0 18px 38px rgba(44, 82, 65, 0.07);
-}
-
-.library-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) 260px;
-  gap: 24px;
-}
-
-.library-hero h3,
-.filter-header h3 {
-  margin: 0;
-  font-size: 1.45rem;
-}
-
-.library-hero p:last-of-type {
-  margin: 12px 0 0;
-  color: var(--muted-text);
-  line-height: 1.75;
-}
-
-.library-metrics {
-  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.metric-card {
-  padding: 18px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(246, 242, 232, 0.92), rgba(234, 241, 231, 0.9));
+.paper-card {
+  min-height: 220px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  display: grid;
+  gap: 8px;
 }
 
-.metric-card span {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--muted-text);
+.card-top,
+.card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
-.metric-card strong {
-  font-size: 30px;
+.paper-card h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
 }
 
-.filter-header,
-.pagination-card {
+.card-summary {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.pagination-row {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   align-items: center;
 }
 
-.filter-actions,
-.filter-form {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.filter-form :deep(.el-input) {
-  flex: 1;
-}
-
-.paper-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.paper-card,
-.paper-list-row {
-  width: 100%;
-  text-align: left;
-  padding: 20px;
-  border-radius: 24px;
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  background: rgba(255, 255, 255, 0.8);
-  cursor: pointer;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.paper-card:hover,
-.paper-list-row:hover {
-  transform: translateY(-1px);
-  border-color: rgba(53, 91, 70, 0.18);
-  box-shadow: 0 18px 32px rgba(44, 82, 65, 0.08);
-}
-
-.paper-card-top,
-.paper-list-side {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-  color: var(--muted-text);
-  font-size: 13px;
-}
-
-.paper-card strong,
-.paper-list-main strong {
-  display: block;
-  margin: 14px 0 10px;
-  font-size: 1.05rem;
-  line-height: 1.45;
-}
-
-.paper-card p,
-.paper-list-main p {
-  margin: 0;
-  color: var(--muted-text);
-  line-height: 1.7;
-}
-
-.paper-summary {
-  margin-top: 12px !important;
-}
-
-.keyword-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-}
-
-.keyword-pill {
-  padding: 7px 10px;
-  border-radius: 999px;
-  background: rgba(53, 91, 70, 0.08);
-  color: var(--accent);
-  font-size: 12px;
-}
-
-.paper-list-card {
-  display: grid;
-  gap: 12px;
-}
-
-.paper-list-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  align-items: center;
-}
-
-.paper-list-main {
-  min-width: 0;
-}
-
-.paper-list-side {
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-@media (max-width: 1180px) {
-  .paper-grid {
+@media (max-width: 1160px) {
+  .card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 860px) {
-  .library-hero,
-  .filter-header,
-  .filter-actions,
-  .filter-form,
-  .paper-list-row,
-  .pagination-card {
-    grid-template-columns: 1fr;
+@media (max-width: 840px) {
+  .pagination-row {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .paper-grid {
+  .card-grid {
     grid-template-columns: 1fr;
-  }
-
-  .paper-list-side {
-    align-items: flex-start;
   }
 }
 </style>

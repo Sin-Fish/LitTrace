@@ -1,64 +1,135 @@
 <template>
-  <div class="reader-layout">
-    <section v-if="loading" class="reader-stage loading-stage">
+  <div class="page-stack">
+    <header class="page-header">
+      <div>
+        <h1>原文阅读</h1>
+        <p class="desc">左侧是 PDF，右侧是辅助面板。阅读时可以切换梗概、问答、引用和元数据。</p>
+      </div>
+      <div class="reader-header-actions">
+        <button class="app-btn secondary" type="button" @click="goDetail">返回详情</button>
+        <button class="app-btn" type="button" @click="openFile">新窗口打开原文</button>
+      </div>
+    </header>
+
+    <section v-if="loading" class="panel pad">
       <el-skeleton animated :rows="10" />
     </section>
 
-    <aside v-if="paper" class="reader-sidebar">
-      <p class="eyebrow">Reader</p>
-      <h3>{{ paper.title }}</h3>
-      <p class="reader-meta">
-        {{ paper.authors || '作者待补充' }}
-        <span v-if="paper.publicationYear"> · {{ paper.publicationYear }}</span>
-      </p>
+    <div v-else-if="paper" class="reader-grid">
+      <section class="pdf-view">
+        <iframe :src="`${fileUrl}#toolbar=1&navpanes=0`" title="论文原文预览" class="pdf-frame"></iframe>
+      </section>
 
-      <div class="reader-actions">
-        <el-button plain @click="goDetail">回到资料页</el-button>
-        <el-button type="primary" @click="openFile">新窗口打开原文</el-button>
-      </div>
-
-      <div class="reader-panel">
-        <h4>阅读梗概</h4>
-        <p>{{ paper.aiSummary || paper.abstractText || '当前资料还没有结构化摘要。' }}</p>
-      </div>
-
-      <div class="reader-panel">
-        <h4>研究问题</h4>
-        <p>{{ paper.summaryProblem || '暂无' }}</p>
-      </div>
-
-      <div class="reader-panel">
-        <h4>核心方法</h4>
-        <p>{{ paper.summaryMethod || '暂无' }}</p>
-      </div>
-
-      <div class="reader-panel">
-        <h4>关键词</h4>
-        <div class="keyword-row">
-          <span v-for="keyword in paper.keywords" :key="keyword" class="keyword-pill">{{ keyword }}</span>
-          <span v-if="paper.keywords.length === 0" class="muted-inline">暂无关键词</span>
+      <aside class="reader-side">
+        <div class="mini-tabs">
+          <button
+            v-for="tab in miniTabs"
+            :key="tab.value"
+            type="button"
+            :class="{ active: activeMiniTab === tab.value }"
+            @click="activeMiniTab = tab.value"
+          >
+            {{ tab.label }}
+          </button>
         </div>
-      </div>
-    </aside>
 
-    <section class="reader-stage">
-      <div class="reader-toolbar">
-        <div>
-          <strong>原文预览</strong>
-          <p>如果浏览器内嵌 PDF 受限，可以直接点击右上角按钮在新窗口打开。</p>
+        <div class="reader-body">
+          <div v-if="activeMiniTab === 'summary'" class="reader-panel">
+            <h2>当前论文梗概</h2>
+            <p class="desc">{{ paper.aiSummary || paper.abstractText || '当前资料还没有结构化摘要。' }}</p>
+
+            <section class="reader-block">
+              <h3>研究问题</h3>
+              <p>{{ paper.summaryProblem || '暂无' }}</p>
+            </section>
+
+            <section class="reader-block">
+              <h3>核心方法</h3>
+              <p>{{ paper.summaryMethod || '暂无' }}</p>
+            </section>
+
+            <section class="reader-block">
+              <h3>主要结论</h3>
+              <p>{{ paper.summaryConclusion || '暂无' }}</p>
+            </section>
+          </div>
+
+          <div v-else-if="activeMiniTab === 'qa'" class="reader-panel">
+            <h2>基于当前论文提问</h2>
+            <textarea
+              v-model="readerQuestion"
+              class="toolbar-textarea"
+              placeholder="例如：这篇论文的核心创新点是什么？"
+            ></textarea>
+            <button class="app-btn full-width" type="button" :disabled="asking" @click="submitReaderQuestion">
+              {{ asking ? '正在问答...' : '基于当前论文回答' }}
+            </button>
+
+            <div v-if="readerAnswer" class="reader-answer">
+              <h3>回答</h3>
+              <p>{{ readerAnswer.answer }}</p>
+              <div class="evidence-list">
+                <div
+                  v-for="evidence in readerAnswer.evidences"
+                  :key="`${evidence.paperId}-${evidence.pageNo}-${evidence.score}`"
+                  class="evidence-item"
+                >
+                  <strong>{{ evidence.paperTitle }}</strong>
+                  <p class="meta">
+                    {{ evidence.sectionTitle || '正文切片' }}
+                    <span v-if="evidence.pageNo"> · 第 {{ evidence.pageNo }} 页</span>
+                  </p>
+                  <p>{{ evidence.excerpt }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-else-if="activeMiniTab === 'citation'" class="reader-panel">
+            <h2>相关引用</h2>
+            <div v-if="paper.references?.length" class="evidence-list">
+              <div
+                v-for="reference in paper.references.slice(0, 6)"
+                :key="reference.id || reference.rawReference || reference.refTitle"
+                class="evidence-item"
+              >
+                <strong>{{ reference.refTitle || reference.matchedPaperTitle || '未命名参考文献' }}</strong>
+                <p class="meta">
+                  {{ reference.refYear || '年份未知' }}
+                  <span v-if="reference.matchedPaperTitle"> · 已匹配到库内资料</span>
+                </p>
+                <p>{{ reference.rawReference || '当前没有更长的引用原文。' }}</p>
+              </div>
+            </div>
+            <div v-else class="empty-card">当前资料还没有提取到参考文献。</div>
+          </div>
+
+          <div v-else class="reader-panel">
+            <h2>元数据</h2>
+            <div class="metadata-list">
+              <p><strong>标题：</strong>{{ paper.title }}</p>
+              <p><strong>作者：</strong>{{ paper.authors || '待补充' }}</p>
+              <p><strong>年份：</strong>{{ paper.publicationYear || '未知' }}</p>
+              <p><strong>来源：</strong>{{ paper.venue || '未知' }}</p>
+              <p><strong>状态：</strong>{{ getParseStatusMeta(paper.parseStatus).label }}</p>
+              <p><strong>文件：</strong>{{ paper.originalFileName || '原始文件名缺失' }}</p>
+            </div>
+          </div>
         </div>
-      </div>
+      </aside>
+    </div>
 
-      <iframe :src="`${fileUrl}#toolbar=1&navpanes=0`" title="论文原文预览" class="pdf-frame"></iframe>
-    </section>
+    <div v-else class="empty-card">未找到对应资料，请返回资料库重新选择。</div>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
-import { getPaperDetail, getPaperFileUrl } from '@/api/papers'
+import { askQuestion, getPaperDetail, getPaperFileUrl } from '@/api/papers'
+import { getParseStatusMeta } from '@/utils/papers'
 
 const props = defineProps({
   paperId: {
@@ -70,6 +141,17 @@ const props = defineProps({
 const router = useRouter()
 const paper = ref(null)
 const loading = ref(false)
+const asking = ref(false)
+const activeMiniTab = ref('summary')
+const readerQuestion = ref('')
+const readerAnswer = ref(null)
+
+const miniTabs = [
+  { value: 'summary', label: '梗概' },
+  { value: 'qa', label: '问答' },
+  { value: 'citation', label: '引用' },
+  { value: 'metadata', label: '元数据' },
+]
 
 const fileUrl = computed(() => getPaperFileUrl(props.paperId))
 
@@ -77,6 +159,9 @@ watch(
   () => props.paperId,
   async () => {
     loading.value = true
+    activeMiniTab.value = 'summary'
+    readerQuestion.value = ''
+    readerAnswer.value = null
     try {
       paper.value = await getPaperDetail(props.paperId)
     } finally {
@@ -93,102 +178,149 @@ function goDetail() {
 function openFile() {
   window.open(fileUrl.value, '_blank', 'noopener')
 }
+
+async function submitReaderQuestion() {
+  if (!readerQuestion.value.trim()) {
+    ElMessage.warning('请先输入问题')
+    return
+  }
+
+  asking.value = true
+  try {
+    readerAnswer.value = await askQuestion({
+      paperId: Number(props.paperId),
+      scope: 'CURRENT_PAPER',
+      question: readerQuestion.value.trim(),
+    })
+  } finally {
+    asking.value = false
+  }
+}
 </script>
 
 <style scoped>
-.reader-layout {
-  display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
-  gap: 22px;
-}
-
-.loading-stage {
-  grid-column: 1 / -1;
-}
-
-.reader-sidebar,
-.reader-stage {
-  padding: 24px;
-  border-radius: 28px;
-  background: rgba(255, 252, 246, 0.88);
-  border: 1px solid rgba(44, 82, 65, 0.08);
-  box-shadow: 0 18px 40px rgba(44, 82, 65, 0.08);
-}
-
-.reader-sidebar h3,
-.reader-panel h4 {
-  margin: 0;
-}
-
-.reader-meta {
-  margin: 12px 0 0;
-  color: var(--muted-text);
-  line-height: 1.75;
-}
-
-.reader-actions {
+.reader-header-actions {
   display: flex;
-  gap: 12px;
-  margin: 22px 0;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.reader-panel + .reader-panel {
-  margin-top: 14px;
+.reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 12px;
+  height: calc(100vh - 58px - 96px);
+  min-height: 640px;
 }
 
-.reader-panel p {
-  margin: 10px 0 0;
-  color: var(--muted-text);
-  line-height: 1.75;
-}
-
-.reader-toolbar {
-  margin-bottom: 16px;
-}
-
-.reader-toolbar p {
-  margin: 8px 0 0;
-  color: var(--muted-text);
+.pdf-view {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: #e7e4dd;
 }
 
 .pdf-frame {
   width: 100%;
-  min-height: 78vh;
+  height: 100%;
+  min-height: 640px;
   border: 0;
-  border-radius: 18px;
-  background: rgba(240, 240, 240, 0.8);
 }
 
-.keyword-row {
+.reader-side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.mini-tabs {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.keyword-pill {
-  padding: 7px 10px;
-  border-radius: 999px;
-  background: rgba(53, 91, 70, 0.08);
-  color: var(--accent);
+.mini-tabs button {
+  flex: 1;
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
   font-size: 12px;
+  font-weight: 650;
 }
 
-.muted-inline {
-  color: var(--muted-text);
+.mini-tabs button.active {
+  color: var(--primary);
+  background: var(--primary-soft);
 }
 
-@media (max-width: 1100px) {
-  .reader-layout {
+.reader-body {
+  overflow: auto;
+  padding: 14px;
+}
+
+.reader-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.reader-block {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fbfaf8;
+}
+
+.reader-block h3,
+.reader-answer h3 {
+  margin-bottom: 8px;
+}
+
+.reader-block p,
+.reader-answer p,
+.evidence-item p {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--text-soft);
+}
+
+.full-width {
+  width: 100%;
+}
+
+.reader-answer {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.evidence-list {
+  display: grid;
+  gap: 10px;
+}
+
+.evidence-item {
+  padding: 10px;
+  border-left: 3px solid #cbd5df;
+  background: #fbfaf8;
+}
+
+.metadata-list p {
+  margin: 0 0 8px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1160px) {
+  .reader-grid {
     grid-template-columns: 1fr;
+    height: auto;
   }
-}
 
-@media (max-width: 720px) {
-  .reader-sidebar,
-  .reader-stage {
-    padding: 20px;
+  .pdf-frame {
+    min-height: 72vh;
   }
 }
 </style>

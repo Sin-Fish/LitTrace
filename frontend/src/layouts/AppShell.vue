@@ -1,58 +1,74 @@
 <template>
   <div class="app-shell">
-    <aside class="shell-sidebar">
-      <div class="brand-block">
-        <p class="brand-kicker">AIReader</p>
-        <h1>学术资料阅读台</h1>
-        <p class="brand-description">围绕资料管理、图谱追踪与证据问答组织你的论文工作流。</p>
+    <aside class="shell-sidebar" :class="{ open: sidebarOpen }">
+      <div class="brand">
+        <div class="brand-main">
+          <span class="brand-mark">AR</span>
+          <span>AIReader</span>
+        </div>
+        <p class="brand-sub">论文库、引用关系、原文问答。</p>
       </div>
 
-      <nav class="nav-list">
+      <nav class="nav-group">
+        <div class="nav-label">主菜单</div>
         <RouterLink
           v-for="item in navItems"
           :key="item.name"
           :to="{ name: item.name }"
-          class="nav-item"
-          :class="{ 'nav-item-active': route.name === item.name }"
+          class="nav-btn"
+          :class="{ active: route.name === item.name }"
         >
           <component :is="item.icon" class="nav-icon" />
-          <div>
-            <strong>{{ item.label }}</strong>
-            <span>{{ item.hint }}</span>
-          </div>
+          <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
 
-      <div class="sidebar-foot">
-        <div class="processing-pulse" :class="{ 'processing-pulse-live': processingCount > 0 }"></div>
-        <div>
-          <strong>{{ processingCount }}</strong>
-          <span>个任务处理中</span>
-        </div>
+      <nav class="nav-group">
+        <div class="nav-label">主题快捷入口</div>
+        <button
+          v-for="topic in quickTopics"
+          :key="topic"
+          class="nav-btn"
+          type="button"
+          @click="goTopic(topic)"
+        >
+          <span class="nav-icon">#</span>
+          <span>{{ topic }}</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-note">
+        <b>MVP 边界</b>
+        首页聚合、资料库、详情页、阅读器、队列和推荐占位。推荐暂不做复杂算法。
       </div>
     </aside>
 
     <main class="shell-main">
       <header class="shell-header">
-        <div>
-          <p class="header-kicker">{{ currentMeta.kicker }}</p>
-          <h2>{{ currentMeta.heading }}</h2>
-        </div>
+        <button class="app-btn secondary mobile-menu" type="button" @click="sidebarOpen = !sidebarOpen">
+          菜单
+        </button>
 
-        <div class="header-actions">
-          <el-input
+        <label class="search-box">
+          <span class="search-icon">⌕</span>
+          <input
             v-model="quickKeyword"
-            class="search-input"
-            clearable
-            placeholder="搜索标题、作者、摘要关键词"
+            type="search"
+            placeholder="搜索论文、作者、关键词、摘要内容"
             @keyup.enter="submitQuickSearch"
           />
-          <el-button plain @click="submitQuickSearch">搜索资料库</el-button>
-          <el-button type="primary" @click="openUploadFlow">上传资料</el-button>
+        </label>
+
+        <div class="top-actions">
+          <button class="app-btn" type="button" @click="openUploadFlow">上传 PDF</button>
+          <button class="task-signal" type="button" @click="router.push({ name: 'tasks' })">
+            <span class="dot"></span>
+            {{ taskSignalText }}
+          </button>
         </div>
       </header>
 
-      <section class="shell-stage">
+      <section class="shell-content" @click="sidebarOpen = false">
         <RouterView />
       </section>
     </main>
@@ -74,33 +90,34 @@ import { listTasks } from '@/api/papers'
 const route = useRoute()
 const router = useRouter()
 
-const quickKeyword = ref(route.query.keyword || '')
+const quickKeyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
 const processingCount = ref(0)
+const sidebarOpen = ref(false)
 
 const navItems = [
-  { name: 'home', label: '首页', hint: '入口、推荐与最近动态', icon: House },
-  { name: 'library', label: '资料库', hint: '浏览、筛选与上传资料', icon: CollectionTag },
-  { name: 'tasks', label: '处理队列', hint: '查看解析状态与重试任务', icon: DataAnalysis },
-  { name: 'discover', label: '推荐发现', hint: '基于资料库的占位推荐', icon: Connection },
+  { name: 'home', label: '首页', icon: House },
+  { name: 'library', label: '资料库', icon: CollectionTag },
+  { name: 'tasks', label: '处理队列', icon: DataAnalysis },
+  { name: 'discover', label: '推荐发现', icon: Connection },
 ]
 
-const routeMetaMap = {
-  home: { kicker: 'Home', heading: '从首页进入你的学术资料工作流' },
-  library: { kicker: 'Library', heading: '管理资料、上传新文件并进入论文详情' },
-  'paper-detail': { kicker: 'Paper Detail', heading: '围绕单篇资料查看概览、图谱与问答' },
-  'paper-reader': { kicker: 'Paper Reader', heading: '原文与结构化摘要联动阅读' },
-  tasks: { kicker: 'Queue', heading: '追踪解析任务与处理状态' },
-  discover: { kicker: 'Discover', heading: '根据现有资料库生成推荐占位' },
-}
+const quickTopics = ['RAG', 'LLM Agent', '知识追踪', '引用图谱']
 
-const currentMeta = computed(() => routeMetaMap[route.name] || routeMetaMap.home)
+const taskSignalText = computed(() =>
+  processingCount.value > 0 ? `${processingCount.value} 个任务处理中` : '当前没有处理中任务',
+)
 
 watch(
   () => route.query.keyword,
   (value) => {
-    if (typeof value === 'string') {
-      quickKeyword.value = value
-    }
+    quickKeyword.value = typeof value === 'string' ? value : ''
+  },
+)
+
+watch(
+  () => route.fullPath,
+  () => {
+    sidebarOpen.value = false
   },
 )
 
@@ -130,8 +147,9 @@ function submitQuickSearch() {
   router.push({
     name: 'library',
     query: {
-      keyword: quickKeyword.value?.trim() || undefined,
+      keyword: quickKeyword.value.trim() || undefined,
       page: 1,
+      view: 'list',
     },
   })
 }
@@ -141,7 +159,19 @@ function openUploadFlow() {
     name: 'library',
     query: {
       ...route.query,
+      view: route.query.view || 'list',
       upload: '1',
+    },
+  })
+}
+
+function goTopic(topic) {
+  router.push({
+    name: 'library',
+    query: {
+      keyword: topic,
+      page: 1,
+      view: 'list',
     },
   })
 }
@@ -151,181 +181,233 @@ function openUploadFlow() {
 .app-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 226px minmax(0, 1fr);
 }
 
 .shell-sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
-  padding: 28px 24px;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 28px;
-  background:
-    radial-gradient(circle at top left, rgba(240, 212, 116, 0.2), transparent 28%),
-    linear-gradient(180deg, rgba(23, 37, 33, 0.98), rgba(35, 51, 46, 0.96));
-  color: #f7f7f1;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  border-right: 1px solid var(--line);
+  background: #fbfaf8;
+  z-index: 20;
 }
 
-.brand-kicker,
-.header-kicker {
-  margin: 0 0 10px;
-  font-size: 12px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(245, 244, 236, 0.55);
+.brand {
+  padding: 0 6px 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.brand-block h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.18;
-}
-
-.brand-description {
-  margin: 12px 0 0;
-  color: rgba(245, 244, 236, 0.72);
-  line-height: 1.7;
-}
-
-.nav-list {
-  display: grid;
+.brand-main {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.nav-item {
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-  padding: 15px 16px;
-  border-radius: 20px;
-  color: inherit;
+  place-items: center;
+  background: var(--text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.brand-sub {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.nav-group {
+  display: grid;
+  gap: 4px;
+}
+
+.nav-label {
+  padding: 0 8px 4px;
+  color: var(--muted-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.nav-btn {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-soft);
+  display: flex;
+  align-items: center;
+  gap: 9px;
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid transparent;
-  transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
+  text-align: left;
 }
 
-.nav-item:hover {
-  transform: translateY(-1px);
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.08);
+.nav-btn:hover {
+  background: #efede8;
 }
 
-.nav-item strong {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 15px;
-}
-
-.nav-item span {
-  display: block;
-  color: rgba(245, 244, 236, 0.68);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.nav-item-active {
-  background: rgba(240, 212, 116, 0.13);
-  border-color: rgba(240, 212, 116, 0.16);
+.nav-btn.active {
+  background: #e9e7e1;
+  color: var(--text);
+  font-weight: 700;
 }
 
 .nav-icon {
   width: 18px;
-  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
 }
 
-.sidebar-foot {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.05);
+.sidebar-note {
+  margin-top: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 12px;
 }
 
-.sidebar-foot strong {
+.sidebar-note b {
   display: block;
-  font-size: 26px;
-}
-
-.sidebar-foot span {
-  color: rgba(245, 244, 236, 0.7);
-}
-
-.processing-pulse {
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.26);
-}
-
-.processing-pulse-live {
-  background: #f0d474;
-  box-shadow: 0 0 0 10px rgba(240, 212, 116, 0.14);
+  margin-bottom: 4px;
+  color: var(--text-soft);
+  font-size: 12px;
 }
 
 .shell-main {
   min-width: 0;
-  padding: 30px 34px 40px;
+  display: grid;
+  grid-template-rows: 58px minmax(0, 1fr);
 }
 
 .shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  height: 58px;
+  padding: 10px 22px;
   display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  align-items: flex-end;
-  margin-bottom: 28px;
-}
-
-.shell-header h2 {
-  margin: 0;
-  font-size: clamp(1.8rem, 2vw, 2.6rem);
-  line-height: 1.16;
-}
-
-.header-actions {
-  display: flex;
-  gap: 12px;
   align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(247, 247, 245, 0.9);
+  backdrop-filter: blur(12px);
 }
 
-.search-input {
-  width: 320px;
+.search-box {
+  position: relative;
+  flex: 1;
+  max-width: 760px;
 }
 
-.shell-stage {
+.search-box input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  outline: none;
+  color: var(--text);
+}
+
+.search-box input:focus {
+  border-color: #b8c7d4;
+  box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.08);
+}
+
+.search-icon {
+  position: absolute;
+  left: 11px;
+  top: 7px;
+  color: var(--muted-2);
+  font-size: 17px;
+}
+
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-signal {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.shell-content {
   min-width: 0;
+  padding: 22px;
 }
 
-@media (max-width: 1200px) {
+.mobile-menu {
+  display: none;
+}
+
+@media (max-width: 840px) {
   .app-shell {
     grid-template-columns: 1fr;
   }
 
   .shell-sidebar {
-    position: static;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 240px;
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+  }
+
+  .shell-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .mobile-menu {
+    display: inline-flex;
+  }
+
+  .shell-header {
     height: auto;
-    grid-template-rows: auto auto auto;
-  }
-}
-
-@media (max-width: 860px) {
-  .shell-main {
-    padding: 20px 16px 28px;
+    flex-wrap: wrap;
+    padding: 10px;
   }
 
-  .shell-header,
-  .header-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .search-input {
-    width: 100%;
+  .shell-content {
+    padding: 14px;
   }
 }
 </style>
