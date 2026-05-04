@@ -9,6 +9,9 @@ const client = axios.create({
 client.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    if (error.code === 'ERR_CANCELED' || error.message === 'canceled') {
+      return Promise.reject(error)
+    }
     const message = error.response?.data?.message || error.message || '请求失败'
     ElMessage.error(message)
     return Promise.reject(new Error(message))
