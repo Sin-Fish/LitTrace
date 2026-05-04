@@ -3,9 +3,6 @@
     <header class="page-header">
       <div>
         <h1>资料库</h1>
-        <p class="desc">
-          主入口页面。默认使用紧凑列表，适合论文管理；卡片视图作为补充，而不是主要展示形式。
-        </p>
       </div>
       <span class="route-pill">/library</span>
     </header>
@@ -47,23 +44,23 @@
       <table v-if="papers.items.length > 0" class="app-table">
         <thead>
           <tr>
-            <th style="width: 34%;">标题</th>
-            <th>作者</th>
-            <th style="width: 90px;">年份</th>
-            <th>关键词</th>
-            <th style="width: 110px;">状态</th>
-            <th style="width: 170px;">操作</th>
+            <th class="title-head-cell" style="width: 34%;">标题</th>
+            <th class="author-head-cell">作者</th>
+            <th class="year-head-cell" style="width: 90px;">年份</th>
+            <th class="keyword-head-cell">关键词</th>
+            <th class="status-head-cell" style="width: 110px;">状态</th>
+            <th class="action-head-cell" style="width: 170px;">操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="paper in papers.items" :key="paper.id">
-            <td>
+            <td class="title-cell">
               <button class="title-link" type="button" @click="goDetail(paper.id)">{{ paper.title }}</button>
               <div class="meta">{{ safeExcerpt(paper.aiSummary || paper.abstractText, 92) }}</div>
             </td>
-            <td>{{ paper.authors || '作者待补充' }}</td>
-            <td>{{ paper.publicationYear || '-' }}</td>
-            <td>
+            <td class="author-cell">{{ paper.authors || '作者待补充' }}</td>
+            <td class="year-cell">{{ paper.publicationYear || '-' }}</td>
+            <td class="keyword-cell">
               <div class="tags compact">
                 <span v-for="keyword in (paper.keywords || []).slice(0, 3)" :key="keyword" class="tag-chip">
                   {{ keyword }}
@@ -71,12 +68,12 @@
                 <span v-if="(paper.keywords || []).length === 0" class="meta">暂无</span>
               </div>
             </td>
-            <td>
+            <td class="status-cell">
               <span class="status-chip" :class="getParseStatusMeta(paper.parseStatus).className">
                 {{ getParseStatusMeta(paper.parseStatus).label }}
               </span>
             </td>
-            <td>
+            <td class="action-cell">
               <div class="row-actions">
                 <button class="app-btn ghost" type="button" @click="goDetail(paper.id)">详情</button>
                 <button class="app-btn ghost" type="button" @click="goReader(paper.id)">原文</button>
@@ -294,8 +291,47 @@ async function handleUploaded() {
   color: var(--primary);
 }
 
+.title-head-cell,
+.title-cell {
+  text-align: left;
+  padding-left: 18px;
+}
+
+.author-head-cell,
+.author-cell {
+  text-align: left;
+}
+
+.year-head-cell,
+.year-cell {
+  text-align: left;
+}
+
+.keyword-head-cell,
+.keyword-cell {
+  text-align: left;
+}
+
+.status-head-cell,
+.status-cell {
+  text-align: center;
+}
+
+.action-head-cell,
+.action-cell {
+  text-align: center;
+}
+
+.author-cell,
+.year-cell,
+.status-cell,
+.action-cell {
+  vertical-align: middle;
+}
+
 .row-actions {
   display: flex;
+  justify-content: center;
   gap: 6px;
 }
 

@@ -106,6 +106,7 @@ public final class PaperMapper {
                 task.getId(),
                 task.getPaper().getId(),
                 task.getPaper().getTitle(),
+                task.getPaper().getOriginalFileName(),
                 task.getTaskType(),
                 task.getStatus(),
                 task.getQueueOrder(),

@@ -3,9 +3,6 @@
     <header class="page-header">
       <div>
         <h1>首页</h1>
-        <p class="desc">
-          管理 PDF、解析引用关系，并基于原文进行问答。这里不是宣传页，而是进入阅读和处理任务的工作台。
-        </p>
       </div>
       <span class="route-pill">/home</span>
     </header>
@@ -16,9 +13,6 @@
           <div class="workbench-title">
             <div>
               <h1>学术资料库</h1>
-              <p class="desc">
-                最近阅读、上传状态、待处理资料集中在这里。真正的操作入口仍然是资料库和详情页。
-              </p>
             </div>
 
             <div class="quick-actions">
@@ -36,7 +30,7 @@
             </div>
             <div class="metric">
               <div class="metric-value">{{ readyPaperCount }}</div>
-              <div class="metric-label">解析完成</div>
+              <div class="metric-label">已完成</div>
             </div>
             <div class="metric">
               <div class="metric-value">{{ taskCounts.processing }}</div>
@@ -82,12 +76,13 @@
               <h2>待处理</h2>
               <small>最近上传与失败任务</small>
             </div>
+            <button class="app-btn ghost" type="button" @click="goTasks">打开队列</button>
           </div>
 
           <div v-if="homeTasks.length > 0" class="list">
             <div v-for="task in homeTasks" :key="task.id" class="item">
               <div>
-                <div class="title">{{ task.paperTitle || '待生成资料记录' }}</div>
+                <div class="title">{{ task.paperTitle || '待创建资料' }}</div>
                 <div class="meta">
                   {{ task.errorMessage || `${formatDateTime(task.createdAt)} · 等待或执行解析任务` }}
                 </div>
@@ -98,7 +93,7 @@
             </div>
           </div>
 
-          <div v-else class="empty-card">暂无处理任务。</div>
+          <div v-else class="empty-card">当前没有待处理任务。</div>
         </section>
       </div>
 
@@ -106,9 +101,10 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>可能相关</h2>
-              <small>占位</small>
+              <h2>推荐发现</h2>
+              <small>根据资料库主题整理</small>
             </div>
+            <button class="app-btn ghost" type="button" @click="goDiscover">查看全部</button>
           </div>
 
           <div class="recommendation-list">
@@ -120,18 +116,6 @@
               <h3>{{ item.title }}</h3>
               <p>{{ item.reason }}</p>
             </article>
-          </div>
-        </section>
-
-        <section class="panel pad">
-          <h2>推荐接口预留</h2>
-          <p class="desc">
-            首页只需要聚合接口：最近资料、最近任务、统计信息。推荐接口可以先返回空数组，前端显示空状态即可。
-          </p>
-          <div class="tags">
-            <span class="tag-chip primary">/api/home</span>
-            <span class="tag-chip primary">/api/tasks/recent</span>
-            <span class="tag-chip primary">/api/recommendations</span>
           </div>
         </section>
       </aside>
@@ -181,19 +165,19 @@ const recommendationCards = computed(() => {
   if (topKeywords.length === 0) {
     return [
       {
-        kind: '占位推荐',
-        source: '基于资料库主题',
-        title: '上传几篇论文后，这里会出现相关论文与图书推荐',
-        reason: '当前推荐栏先占位，后续可接关键词画像、主题聚类或外部检索结果。',
+        kind: '推荐',
+        source: '资料库',
+        title: '上传资料后生成推荐内容',
+        reason: '这里会根据你的资料主题展示相关论文与书目。',
       },
     ]
   }
 
   return topKeywords.map((keyword, index) => ({
-    kind: index % 2 === 0 ? '推荐论文' : '推荐图书',
-    source: `资料库关键词 · ${keyword}`,
-    title: index % 2 === 0 ? `继续扩展 "${keyword}" 方向的相关论文` : `围绕 "${keyword}" 补一条方法论或综述阅读线`,
-    reason: `当前资料库已经出现 "${keyword}" 主题，后续可以按该主题生成更精细的推荐结果。`,
+    kind: index % 2 === 0 ? '论文' : '书目',
+    source: `主题 · ${keyword}`,
+    title: index % 2 === 0 ? `与 ${keyword} 相关的延伸阅读` : `围绕 ${keyword} 的补充书单`,
+    reason: '结合当前资料库的主题整理。',
   }))
 })
 
@@ -220,6 +204,10 @@ function goTasks() {
 
 function goWorkbench() {
   router.push({ name: 'workbench' })
+}
+
+function goDiscover() {
+  router.push({ name: 'discover' })
 }
 
 function goPaperDetail(paperId) {

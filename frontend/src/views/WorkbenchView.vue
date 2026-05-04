@@ -3,7 +3,6 @@
     <header class="page-header">
       <div>
         <h1>工作台</h1>
-        <p class="desc">这里用于基于资料库发起集中提问。你可以按单篇、关联资料或全库范围组织一次问答。</p>
       </div>
       <span class="route-pill">/workbench</span>
     </header>
@@ -46,7 +45,6 @@
         <div class="qa-stage-head">
           <div>
             <h2>资料库问答</h2>
-            <p class="desc">问题会交给后端检索链，答案尽量附带证据片段，方便回到资料核对。</p>
           </div>
           <button class="app-btn secondary" type="button" @click="goLibrary">浏览资料库</button>
         </div>

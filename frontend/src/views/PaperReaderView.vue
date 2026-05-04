@@ -3,7 +3,6 @@
     <header class="page-header">
       <div>
         <h1>原文阅读</h1>
-        <p class="desc">左侧是 PDF，右侧是辅助面板。阅读时可以切换梗概、问答、引用和元数据。</p>
       </div>
       <div class="reader-header-actions">
         <button class="app-btn secondary" type="button" @click="goDetail">返回详情</button>

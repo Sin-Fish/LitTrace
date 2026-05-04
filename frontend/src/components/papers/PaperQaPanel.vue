@@ -45,7 +45,7 @@
 
     <aside class="panel pad">
       <h2>问答范围</h2>
-      <p class="desc">回答会尽量附带证据来源。前端至少展示论文标题、页码或章节、相关文本片段。</p>
+      <p class="desc">选择提问范围后，可结合当前资料、关联资料或全库发起问答。</p>
       <div class="tags">
         <span class="tag-chip primary">当前资料</span>
         <span class="tag-chip">关联资料</span>

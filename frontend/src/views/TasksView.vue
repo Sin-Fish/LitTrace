@@ -3,146 +3,199 @@
     <header class="page-header">
       <div>
         <h1>处理队列</h1>
-        <p class="desc">独立页面展示排队中、处理中、暂停、成功、失败。你可以在这里调整队列顺序和处理状态。</p>
+        <p class="desc">查看上传后的解析状态与处理结果。</p>
       </div>
       <span class="route-pill">/tasks</span>
     </header>
 
-    <section class="workbench">
-      <div class="workbench-title">
-        <div>
-          <h2>任务概览</h2>
-          <p class="desc">上传之后，先在这里确认处理状态。资料库和阅读页就不用背着整块管理台。</p>
-        </div>
-
-        <button class="app-btn secondary" type="button" @click="fetchTasks">刷新</button>
-      </div>
-
-      <div class="metric-row">
+    <section class="queue-summary">
+      <div class="metric-row queue-metrics">
         <div class="metric">
-          <div class="metric-value">{{ stats.total }}</div>
+          <div class="metric-value">{{ queueStats.total }}</div>
           <div class="metric-label">全部任务</div>
         </div>
         <div class="metric">
-          <div class="metric-value">{{ stats.processing }}</div>
+          <div class="metric-value">{{ queueStats.processing }}</div>
           <div class="metric-label">处理中</div>
         </div>
         <div class="metric">
-          <div class="metric-value">{{ stats.paused }}</div>
-          <div class="metric-label">已暂停</div>
+          <div class="metric-value">{{ queueStats.pending }}</div>
+          <div class="metric-label">排队中</div>
         </div>
         <div class="metric">
-          <div class="metric-value">{{ stats.failed }}</div>
+          <div class="metric-value">{{ queueStats.success }}</div>
+          <div class="metric-label">成功</div>
+        </div>
+        <div class="metric">
+          <div class="metric-value">{{ queueStats.failed }}</div>
           <div class="metric-label">失败</div>
         </div>
       </div>
     </section>
 
-    <div class="toolbar">
-      <div class="segmented">
+    <div class="queue-toolbar">
+      <div class="queue-tabs">
         <button
           v-for="filter in filters"
           :key="filter.value"
           type="button"
+          class="queue-tab"
           :class="{ active: statusFilter === filter.value }"
           @click="statusFilter = filter.value"
         >
-          {{ filter.label }}
+          <span>{{ filter.label }}</span>
+          <span class="queue-tab-count">{{ filter.count }}</span>
         </button>
+      </div>
+
+      <div class="queue-filters">
+        <input
+          v-model="keyword"
+          class="toolbar-input queue-search"
+          type="search"
+          placeholder="搜索任务、论文标题、错误信息"
+        />
+        <button class="app-btn secondary" type="button" :disabled="loading" @click="fetchTasks">刷新</button>
       </div>
     </div>
 
-    <section class="panel pad">
-      <table v-if="filteredTasks.length > 0" class="app-table">
+    <section class="panel queue-table-panel">
+      <table v-if="filteredTasks.length > 0" class="queue-table">
         <thead>
           <tr>
-            <th>资料</th>
-            <th style="width: 110px;">状态</th>
-            <th style="width: 120px;">进度</th>
-            <th style="width: 190px;">更新时间</th>
-            <th>备注</th>
-            <th style="width: 260px;">操作</th>
+            <th class="title-head-cell" style="width: 38%;">资料</th>
+            <th class="status-head-cell" style="width: 26%;">阶段与状态</th>
+            <th class="time-head-cell" style="width: 16%;">更新时间</th>
+            <th style="width: 20%;"></th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="task in filteredTasks" :key="task.id">
-            <td>
+            <td class="title-cell">
               <button class="title-link" type="button" @click="goPaperDetail(task.paperId)">
-                {{ task.paperTitle || '待创建资料记录' }}
+                {{ task.paperTitle || '未命名资料' }}
               </button>
+              <div class="task-sub">{{ task.paperOriginalFileName || `任务 ID ${task.id}` }}</div>
             </td>
+
             <td>
-              <span class="status-chip" :class="getTaskStatusMeta(task.status).className">
-                {{ getTaskStatusMeta(task.status).label }}
-              </span>
+              <div class="status-block">
+                <div class="status-head">
+                  <div class="stage-title">{{ stageLabel(task) }}</div>
+                  <span class="status-chip" :class="getTaskStatusMeta(task.status).className">
+                    {{ getTaskStatusMeta(task.status).label }}
+                  </span>
+                </div>
+                <div class="progress-line">
+                  <div class="progress-bar queue-progress">
+                    <span :style="{ width: `${taskProgress(task.status)}%` }"></span>
+                  </div>
+                  <span class="progress-text">{{ taskProgressText(task) }}</span>
+                </div>
+                <div class="stage-steps">
+                  <span
+                    v-for="(stepState, index) in taskSteps(task)"
+                    :key="`${task.id}-${index}`"
+                    class="stage-dot"
+                    :class="stepState"
+                    :title="taskStepLabels[index]"
+                  ></span>
+                  <span>{{ taskStepLabels.join(' / ') }}</span>
+                </div>
+                <div class="task-sub">
+                  {{ task.errorMessage || taskSubtext(task) }}
+                </div>
+              </div>
             </td>
-            <td>
-              <div class="progress-bar"><span :style="{ width: `${taskProgress(task.status)}%` }"></span></div>
-            </td>
-            <td class="meta">{{ formatDateTime(task.finishedAt || task.updatedAt || task.createdAt) }}</td>
-            <td class="meta">{{ task.errorMessage || '-' }}</td>
+
+            <td class="meta time-cell">{{ formatDateTime(task.finishedAt || task.updatedAt || task.createdAt) }}</td>
+
             <td class="action-cell">
-              <div class="action-row">
-                <button class="row-action row-action-primary" type="button" @click="goPaperDetail(task.paperId)">详情</button>
+              <div class="action-layout">
+                <div class="action-main">
+                  <button
+                    v-if="task.status === 'SUCCESS'"
+                    class="row-action row-action-primary"
+                    type="button"
+                    @click="goPaperDetail(task.paperId)"
+                  >
+                    打开
+                  </button>
 
-                <button
-                  v-if="task.status === 'PENDING'"
-                  class="row-action"
-                  type="button"
-                  :disabled="busyTaskId === task.id"
-                  @click="handleMoveFront(task.id)"
-                >
-                  前置
-                </button>
+                  <button
+                    v-else
+                    class="row-action row-action-primary"
+                    type="button"
+                    @click="goPaperDetail(task.paperId)"
+                  >
+                    详情
+                  </button>
 
-                <button
-                  v-if="task.status === 'PENDING'"
-                  class="row-action"
-                  type="button"
-                  :disabled="busyTaskId === task.id"
-                  @click="handlePause(task.id)"
-                >
-                  暂停
-                </button>
+                  <button
+                    v-if="task.status === 'PENDING'"
+                    class="row-action"
+                    type="button"
+                    :disabled="busyTaskId === task.id"
+                    @click="handleMoveFront(task.id)"
+                  >
+                    置顶
+                  </button>
 
-                <button
-                  v-if="task.status === 'PAUSED'"
-                  class="row-action"
-                  type="button"
-                  :disabled="busyTaskId === task.id"
-                  @click="handleResume(task.id)"
-                >
-                  恢复
-                </button>
+                  <button
+                    v-if="task.status === 'PENDING'"
+                    class="row-action"
+                    type="button"
+                    :disabled="busyTaskId === task.id"
+                    @click="handlePause(task.id)"
+                  >
+                    暂停
+                  </button>
 
-                <button
-                  v-if="task.status === 'FAILED'"
-                  class="row-action"
-                  type="button"
-                  :disabled="busyTaskId === task.id"
-                  @click="handleRetry(task.id)"
-                >
-                  重试
-                </button>
+                  <button
+                    v-if="task.status === 'PAUSED'"
+                    class="row-action"
+                    type="button"
+                    :disabled="busyTaskId === task.id"
+                    @click="handleResume(task.id)"
+                  >
+                    恢复
+                  </button>
 
-                <button
+                  <button
+                    v-if="task.status === 'FAILED'"
+                    class="row-action row-action-accent"
+                    type="button"
+                    :disabled="busyTaskId === task.id"
+                    @click="handleRetry(task.id)"
+                  >
+                    重试
+                  </button>
+                </div>
+
+                <el-dropdown
                   v-if="task.status !== 'PROCESSING'"
-                  class="row-action-delete"
-                  type="button"
-                  aria-label="删除任务"
-                  title="删除任务"
-                  :disabled="busyTaskId === task.id"
-                  @click="handleDelete(task.id)"
+                  trigger="click"
+                  placement="bottom-end"
+                  @command="(command) => handleMoreCommand(task, command)"
                 >
-                  ×
-                </button>
+                  <button class="more-trigger" type="button" :disabled="busyTaskId === task.id">
+                    ···
+                  </button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="delete">
+                        <span class="more-menu-item danger">删除任务</span>
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
               </div>
             </td>
           </tr>
         </tbody>
       </table>
 
-      <div v-else class="empty-card">当前没有解析任务。</div>
+      <div v-else class="empty-card">没有符合条件的任务。</div>
     </section>
   </div>
 </template>
@@ -160,38 +213,49 @@ import {
   resumeTask,
   retryTask,
 } from '@/api/papers'
-import { formatDateTime, getTaskStatusMeta, summarizeTaskCounts } from '@/utils/papers'
+import { formatDateTime, getTaskStatusMeta } from '@/utils/papers'
 
 const router = useRouter()
+const taskStepLabels = ['解析', '摘要', '向量', '引用']
 
 const tasks = ref([])
 const loading = ref(false)
 const busyTaskId = ref(null)
 const statusFilter = ref('ALL')
+const keyword = ref('')
 
-const filters = [
-  { value: 'ALL', label: '全部' },
-  { value: 'PENDING', label: '排队中' },
-  { value: 'PROCESSING', label: '处理中' },
-  { value: 'PAUSED', label: '已暂停' },
-  { value: 'SUCCESS', label: '成功' },
-  { value: 'FAILED', label: '失败' },
-]
+const queueStats = computed(() => ({
+  total: tasks.value.length,
+  pending: tasks.value.filter((task) => task.status === 'PENDING').length,
+  processing: tasks.value.filter((task) => task.status === 'PROCESSING').length,
+  paused: tasks.value.filter((task) => task.status === 'PAUSED').length,
+  success: tasks.value.filter((task) => task.status === 'SUCCESS').length,
+  failed: tasks.value.filter((task) => task.status === 'FAILED').length,
+}))
+
+const filters = computed(() => [
+  { value: 'ALL', label: '全部', count: queueStats.value.total },
+  { value: 'PENDING', label: '排队中', count: queueStats.value.pending },
+  { value: 'PROCESSING', label: '处理中', count: queueStats.value.processing },
+  { value: 'PAUSED', label: '已暂停', count: queueStats.value.paused },
+  { value: 'SUCCESS', label: '成功', count: queueStats.value.success },
+  { value: 'FAILED', label: '失败', count: queueStats.value.failed },
+])
 
 const filteredTasks = computed(() =>
-  statusFilter.value === 'ALL'
-    ? tasks.value
-    : tasks.value.filter((task) => task.status === statusFilter.value),
+  tasks.value.filter((task) => {
+    const matchStatus = statusFilter.value === 'ALL' || task.status === statusFilter.value
+    const matchKeyword = taskMatchesKeyword(task, keyword.value)
+    return matchStatus && matchKeyword
+  }),
 )
-
-const stats = computed(() => summarizeTaskCounts(tasks.value))
 
 let pollerId = null
 
 onMounted(async () => {
   await fetchTasks()
   pollerId = window.setInterval(() => {
-    if (stats.value.processing > 0) {
+    if (queueStats.value.processing > 0 || queueStats.value.pending > 0) {
       fetchTasks()
     }
   }, 10000)
@@ -213,6 +277,26 @@ async function fetchTasks() {
   }
 }
 
+function taskMatchesKeyword(task, value) {
+  const query = value.trim().toLowerCase()
+  if (!query) {
+    return true
+  }
+
+  const haystack = [
+    task.paperTitle,
+    task.errorMessage,
+    taskTypeLabel(task.taskType),
+    getTaskStatusMeta(task.status).label,
+    stageLabel(task),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+
+  return haystack.includes(query)
+}
+
 function goPaperDetail(paperId) {
   if (!paperId) {
     return
@@ -220,17 +304,88 @@ function goPaperDetail(paperId) {
   router.push({ name: 'paper-detail', params: { paperId } })
 }
 
+function taskTypeLabel(taskType) {
+  return taskType === 'PAPER_PARSE' ? '论文解析' : taskType || '任务'
+}
+
+function stageLabel(task) {
+  if (task.status === 'SUCCESS') {
+    return '处理完成'
+  }
+  if (task.status === 'FAILED') {
+    return '处理失败'
+  }
+  if (task.status === 'PAUSED') {
+    return '队列暂停'
+  }
+  if (task.status === 'PROCESSING') {
+    return '正在解析'
+  }
+  return '等待执行'
+}
+
+function taskSubtext(task) {
+  if (task.status === 'SUCCESS') {
+    return '任务已完成，可进入资料详情继续查看。'
+  }
+  if (task.status === 'FAILED') {
+    return '任务执行失败。'
+  }
+  if (task.status === 'PAUSED') {
+    return '任务已暂停，等待恢复。'
+  }
+  if (task.status === 'PROCESSING') {
+    return '任务正在执行。'
+  }
+  return '任务正在等待处理。'
+}
+
 function taskProgress(status) {
-  if (status === 'SUCCESS' || status === 'FAILED') {
+  if (status === 'SUCCESS') {
     return 100
   }
   if (status === 'PROCESSING') {
-    return 66
+    return 68
+  }
+  if (status === 'FAILED') {
+    return 42
   }
   if (status === 'PAUSED') {
-    return 33
+    return 28
   }
-  return 18
+  return 10
+}
+
+function taskProgressText(task) {
+  if (task.status === 'SUCCESS') {
+    return '已完成 · 100%'
+  }
+  if (task.status === 'FAILED') {
+    return '处理中断'
+  }
+  if (task.status === 'PROCESSING') {
+    return '处理中'
+  }
+  if (task.status === 'PAUSED') {
+    return '已暂停'
+  }
+  return '等待 worker'
+}
+
+function taskSteps(task) {
+  if (task.status === 'SUCCESS') {
+    return ['done', 'done', 'done', 'done']
+  }
+
+  if (task.status === 'FAILED') {
+    return ['fail', '', '', '']
+  }
+
+  if (task.status === 'PROCESSING') {
+    return ['active', '', '', '']
+  }
+
+  return ['', '', '', '']
 }
 
 async function withTaskAction(taskId, action, successMessage) {
@@ -245,7 +400,7 @@ async function withTaskAction(taskId, action, successMessage) {
 }
 
 async function handleMoveFront(taskId) {
-  await withTaskAction(taskId, () => moveTaskToFront(taskId), '任务已前置')
+  await withTaskAction(taskId, () => moveTaskToFront(taskId), '任务已置顶')
 }
 
 async function handlePause(taskId) {
@@ -260,6 +415,12 @@ async function handleRetry(taskId) {
   await withTaskAction(taskId, () => retryTask(taskId), '任务已重新入队')
 }
 
+async function handleMoreCommand(task, command) {
+  if (command === 'delete') {
+    await handleDelete(task.id)
+  }
+}
+
 async function handleDelete(taskId) {
   try {
     await ElMessageBox.confirm('删除后将无法在当前队列中恢复这条任务，是否继续？', '确认删除', {
@@ -269,41 +430,229 @@ async function handleDelete(taskId) {
     })
     await withTaskAction(taskId, () => deleteTask(taskId), '任务已删除')
   } catch {
-    // 用户取消删除时不需要额外提示
+    // 用户取消时不提示
   }
 }
 </script>
 
 <style scoped>
+.queue-summary {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.queue-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.queue-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.queue-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.queue-tab {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.queue-tab.active {
+  border-color: #d8e5ef;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.queue-tab-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.queue-filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.queue-search {
+  width: 280px;
+}
+
+.queue-table-panel {
+  padding: 0;
+}
+
+.queue-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.queue-table th,
+.queue-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.queue-table th {
+  background: #fbfaf8;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.title-head-cell {
+  text-align: left !important;
+  padding-left: 26px !important;
+}
+
+.status-head-cell {
+  text-align: left !important;
+  padding-left: 26px !important;
+}
+
+.time-head-cell {
+  text-align: left !important;
+  padding-left: 26px !important;
+}
+
+.queue-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.queue-table tbody tr:hover {
+  background: #faf9f6;
+}
+
 .title-link {
   padding: 0;
   border: 0;
   background: transparent;
-  text-align: left;
   color: var(--text);
+  text-align: left;
   font: inherit;
   font-weight: 700;
+  line-height: 1.45;
 }
 
 .title-link:hover {
   color: var(--primary);
 }
 
-.action-row {
+.title-cell {
+  vertical-align: middle;
+}
+
+.task-sub {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.status-block {
+  display: grid;
+  gap: 8px;
+}
+
+.status-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
-  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stage-title {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.progress-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.queue-progress {
+  width: 136px;
+}
+
+.progress-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stage-steps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.stage-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c9c5bc;
+}
+
+.stage-dot.done {
+  background: var(--green);
+}
+
+.stage-dot.active {
+  background: var(--yellow);
+}
+
+.stage-dot.fail {
+  background: var(--red);
 }
 
 .action-cell {
   text-align: right;
+  vertical-align: middle;
+}
+
+.action-layout {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.action-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
 }
 
 .row-action {
-  min-height: 27px;
-  padding: 0 9px;
+  min-height: 30px;
+  padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
@@ -319,33 +668,85 @@ async function handleDelete(taskId) {
   color: var(--primary);
 }
 
+.row-action-accent {
+  border-color: #ffd5ce;
+  background: var(--red-soft);
+  color: var(--red);
+}
+
 .row-action:hover:not(:disabled) {
   background: #f3f2ef;
   color: var(--text);
 }
 
+.row-action-primary:hover:not(:disabled) {
+  background: #e3edf5;
+  color: var(--primary);
+}
+
+.row-action-accent:hover:not(:disabled) {
+  background: #fde3dc;
+  color: var(--red);
+}
+
 .row-action:disabled,
-.row-action-delete:disabled {
+.more-trigger:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.row-action-delete {
-  width: 27px;
-  height: 27px;
+.more-trigger {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 999px;
-  background: var(--red);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  line-height: 1;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
   font-weight: 700;
+  letter-spacing: 0.1em;
 }
 
-.row-action-delete:hover:not(:disabled) {
-  background: #991b1b;
+.more-trigger:hover:not(:disabled) {
+  background: #f0efeb;
+  color: var(--text);
+}
+
+.more-menu-item.danger {
+  color: var(--red);
+}
+
+.time-cell {
+  text-align: left;
+  padding-left: 26px !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 1160px) {
+  .queue-search {
+    width: 220px;
+  }
+}
+
+@media (max-width: 960px) {
+  .action-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .action-cell {
+    text-align: left;
+  }
+}
+
+@media (max-width: 720px) {
+  .queue-toolbar,
+  .queue-filters {
+    align-items: stretch;
+  }
+
+  .queue-search {
+    width: 100%;
+  }
 }
 </style>

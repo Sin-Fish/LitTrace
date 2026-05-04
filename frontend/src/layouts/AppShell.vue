@@ -6,7 +6,7 @@
           <span class="brand-mark">AR</span>
           <span>AIReader</span>
         </div>
-        <p class="brand-sub">论文库、引用关系、原文问答。</p>
+        <p class="brand-sub">论文库、引用关系、原文阅读。</p>
       </div>
 
       <nav class="nav-group">
@@ -24,7 +24,7 @@
       </nav>
 
       <nav class="nav-group">
-        <div class="nav-label">主题快捷入口</div>
+        <div class="nav-label">主题入口</div>
         <button
           v-for="topic in quickTopics"
           :key="topic"
@@ -36,11 +36,6 @@
           <span>{{ topic }}</span>
         </button>
       </nav>
-
-      <div class="sidebar-note">
-        <b>MVP 边界</b>
-        首页聚合、资料库、详情页、阅读器、队列和推荐占位。推荐暂不做复杂算法。
-      </div>
     </aside>
 
     <main class="shell-main">
@@ -54,7 +49,7 @@
           <input
             v-model="quickKeyword"
             type="search"
-            placeholder="搜索论文、作者、关键词、摘要内容"
+            placeholder="搜索论文、作者、关键词"
             @keyup.enter="submitQuickSearch"
           />
         </label>
@@ -265,6 +260,7 @@ function goTopic(topic) {
 
 .nav-btn.active {
   background: #e9e7e1;
+  box-shadow: inset 3px 0 0 var(--primary);
   color: var(--text);
   font-weight: 700;
 }
@@ -274,24 +270,6 @@ function goTopic(topic) {
   font-size: 12px;
   color: var(--muted);
   text-align: center;
-}
-
-.sidebar-note {
-  margin-top: auto;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: #fff;
-  color: var(--muted);
-  line-height: 1.5;
-  font-size: 12px;
-}
-
-.sidebar-note b {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--text-soft);
-  font-size: 12px;
 }
 
 .shell-main {

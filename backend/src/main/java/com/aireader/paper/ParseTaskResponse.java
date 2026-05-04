@@ -21,6 +21,7 @@ public record ParseTaskResponse(
         Long id,
         Long paperId,
         String paperTitle,
+        String paperOriginalFileName,
         TaskType taskType,
         TaskStatus status,
         long queueOrder,

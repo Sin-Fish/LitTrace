@@ -3,9 +3,6 @@
     <header class="page-header">
       <div>
         <h1>资料详情</h1>
-        <p class="desc">
-          详情页承载结构化信息。概览、图谱、问答、参考文献分开，避免把所有模块纵向堆满。
-        </p>
       </div>
       <span class="route-pill">/library/:id</span>
     </header>
@@ -102,7 +99,7 @@
         <div class="panel-head">
           <div>
             <h2>参考文献与匹配结果</h2>
-            <small>显式匹配成功后，会生成图谱中的引用边。</small>
+            <small>查看原始参考文献与匹配结果。</small>
           </div>
           <button class="app-btn ghost" type="button" @click="activeTab = 'graph'">查看图谱</button>
         </div>
