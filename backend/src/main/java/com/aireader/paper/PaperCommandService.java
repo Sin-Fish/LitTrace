@@ -3,6 +3,8 @@ package com.aireader.paper;
 import com.aireader.core.exception.BusinessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
@@ -14,10 +16,12 @@ import java.util.List;
 @Service
 public class PaperCommandService {
 
+    private static final List<TaskStatus> QUEUE_ORDER_STATUSES = List.of(TaskStatus.PENDING, TaskStatus.PAUSED);
+
     private final PaperRepository paperRepository;
     private final ParseTaskRepository parseTaskRepository;
     private final PaperStorageService paperStorageService;
-    private final PaperParsingWorker paperParsingWorker;
+    private final PaperTaskDispatcher paperTaskDispatcher;
     private final PaperRelationService paperRelationService;
     private final PaperQueryService paperQueryService;
 
@@ -25,14 +29,14 @@ public class PaperCommandService {
             PaperRepository paperRepository,
             ParseTaskRepository parseTaskRepository,
             PaperStorageService paperStorageService,
-            PaperParsingWorker paperParsingWorker,
+            PaperTaskDispatcher paperTaskDispatcher,
             PaperRelationService paperRelationService,
             PaperQueryService paperQueryService
     ) {
         this.paperRepository = paperRepository;
         this.parseTaskRepository = parseTaskRepository;
         this.paperStorageService = paperStorageService;
-        this.paperParsingWorker = paperParsingWorker;
+        this.paperTaskDispatcher = paperTaskDispatcher;
         this.paperRelationService = paperRelationService;
         this.paperQueryService = paperQueryService;
     }
@@ -50,18 +54,19 @@ public class PaperCommandService {
 
         List<Long> paperIds = new ArrayList<>();
         List<Long> taskIds = new ArrayList<>();
+        long nextQueueOrder = nextQueueOrder();
 
         for (MultipartFile file : files) {
             PaperStorageService.StoredPaperFile storedFile = paperStorageService.store(file);
             Paper paper = paperRepository.saveAndFlush(
                     Paper.create(storedFile.originalFileName(), storedFile.filePath().toString())
             );
-            ParseTask parseTask = parseTaskRepository.saveAndFlush(ParseTask.create(paper));
+            ParseTask parseTask = parseTaskRepository.saveAndFlush(ParseTask.create(paper, nextQueueOrder++));
             paperIds.add(paper.getId());
             taskIds.add(parseTask.getId());
-            paperParsingWorker.processTask(parseTask.getId());
         }
 
+        dispatchQueueAfterCommit();
         return new PaperUploadResponse(files.size(), paperIds, taskIds);
     }
 
@@ -82,16 +87,108 @@ public class PaperCommandService {
     }
 
     /**
-     * Reset a failed task and trigger parsing again.
+     * Reset a failed task and enqueue it again.
      *
      * @param taskId task id
      */
     @Transactional
     public void retryTask(Long taskId) {
-        ParseTask parseTask = parseTaskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException("未找到对应解析任务"));
-        parseTask.resetForRetry();
+        ParseTask parseTask = loadTask(taskId);
+        parseTask.resetForRetry(nextQueueOrder());
         parseTask.getPaper().markQueued();
-        paperParsingWorker.processTask(taskId);
+        dispatchQueueAfterCommit();
+    }
+
+    /**
+     * Move a pending task to the front of the queue.
+     *
+     * @param taskId task id
+     */
+    @Transactional
+    public void moveTaskToFront(Long taskId) {
+        ParseTask parseTask = loadTask(taskId);
+        parseTask.moveToFront(nextFrontQueueOrder());
+        dispatchQueueAfterCommit();
+    }
+
+    /**
+     * Pause a queued task.
+     *
+     * @param taskId task id
+     */
+    @Transactional
+    public void pauseTask(Long taskId) {
+        ParseTask parseTask = loadTask(taskId);
+        parseTask.pause();
+    }
+
+    /**
+     * Resume a paused task.
+     *
+     * @param taskId task id
+     */
+    @Transactional
+    public void resumeTask(Long taskId) {
+        ParseTask parseTask = loadTask(taskId);
+        parseTask.resume();
+        parseTask.getPaper().markQueued();
+        dispatchQueueAfterCommit();
+    }
+
+    /**
+     * Delete a task. If the underlying paper has no remaining tasks and was never parsed successfully,
+     * the placeholder paper record and stored file are removed as well.
+     *
+     * @param taskId task id
+     */
+    @Transactional
+    public void deleteTask(Long taskId) {
+        ParseTask parseTask = loadTask(taskId);
+        if (parseTask.getStatus() == TaskStatus.PROCESSING) {
+            throw new BusinessException("处理中任务不能删除");
+        }
+
+        Paper paper = parseTask.getPaper();
+        Long paperId = paper.getId();
+        String filePath = paper.getFilePath();
+        ParseStatus parseStatus = paper.getParseStatus();
+
+        parseTaskRepository.delete(parseTask);
+        parseTaskRepository.flush();
+
+        if (parseTaskRepository.countByPaperId(paperId) == 0 && parseStatus != ParseStatus.READY) {
+            paperRepository.delete(paper);
+            paperRepository.flush();
+            paperStorageService.deleteStoredFile(filePath);
+        }
+
+        dispatchQueueAfterCommit();
+    }
+
+    private ParseTask loadTask(Long taskId) {
+        return parseTaskRepository.findById(taskId)
+                .orElseThrow(() -> new BusinessException("未找到对应解析任务"));
+    }
+
+    private long nextQueueOrder() {
+        return Math.max(System.currentTimeMillis(), parseTaskRepository.findMaxQueueOrderByStatuses(QUEUE_ORDER_STATUSES) + 1L);
+    }
+
+    private long nextFrontQueueOrder() {
+        return parseTaskRepository.findMinQueueOrderByStatuses(QUEUE_ORDER_STATUSES) - 1L;
+    }
+
+    private void dispatchQueueAfterCommit() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            paperTaskDispatcher.dispatchPendingTasks();
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                paperTaskDispatcher.dispatchPendingTasks();
+            }
+        });
     }
 }

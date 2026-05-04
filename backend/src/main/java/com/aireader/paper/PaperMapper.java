@@ -108,8 +108,10 @@ public final class PaperMapper {
                 task.getPaper().getTitle(),
                 task.getTaskType(),
                 task.getStatus(),
+                task.getQueueOrder(),
                 task.getErrorMessage(),
                 task.getCreatedAt(),
+                task.getUpdatedAt(),
                 task.getStartedAt(),
                 task.getFinishedAt()
         );

@@ -3,7 +3,7 @@ package com.aireader.paper;
 import com.aireader.core.api.PageResponse;
 import com.aireader.core.exception.BusinessException;
 import jakarta.persistence.criteria.Predicate;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -44,16 +44,15 @@ public class PaperQueryService {
     /**
      * 分页查询论文列表。
      *
-     * @param keyword 检索关键词
+     * @param keyword 搜索关键词
      * @param year 年份筛选
      * @param page 页号
      * @param size 页大小
      * @return 分页结果
      */
     public PageResponse<PaperItemResponse> listPapers(String keyword, Integer year, int page, int size) {
-        Page<Paper> paper_page = paperRepository.findAll(buildPaperSpecification(keyword, year),
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
-        return PageResponse.from(paper_page.map(PaperMapper::toItem));
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return PageResponse.from(paperRepository.findAll(buildPaperSpecification(keyword, year), pageRequest).map(PaperMapper::toItem));
     }
 
     /**
@@ -66,16 +65,16 @@ public class PaperQueryService {
     public PaperDetailResponse getPaperDetail(Long paperId) {
         Paper paper = loadPaper(paperId);
         List<PaperReference> references = paperReferenceRepository.findByPaperIdOrderByIdAsc(paperId);
-        Map<Long, String> matched_titles = buildMatchedTitleMap(references);
-        long outbound_count = paperRelationRepository.countBySourcePaperId(paperId);
-        long inbound_count = paperRelationRepository.countByTargetPaperId(paperId);
-        ParseTask latest_task = parseTaskRepository.findTopByPaperIdOrderByCreatedAtDesc(paperId).orElse(null);
+        Map<Long, String> matchedTitles = buildMatchedTitleMap(references);
+        long outboundCount = paperRelationRepository.countBySourcePaperId(paperId);
+        long inboundCount = paperRelationRepository.countByTargetPaperId(paperId);
+        ParseTask latestTask = parseTaskRepository.findTopByPaperIdOrderByCreatedAtDesc(paperId).orElse(null);
         return PaperMapper.toDetail(
                 paper,
-                references.stream().map(reference -> PaperMapper.toReference(reference, matched_titles)).toList(),
-                outbound_count,
-                inbound_count,
-                latest_task
+                references.stream().map(reference -> PaperMapper.toReference(reference, matchedTitles)).toList(),
+                outboundCount,
+                inboundCount,
+                latestTask
         );
     }
 
@@ -87,21 +86,21 @@ public class PaperQueryService {
      */
     @Transactional(readOnly = true)
     public PaperGraphResponse getPaperGraph(Long paperId) {
-        Paper center_paper = loadPaper(paperId);
+        Paper centerPaper = loadPaper(paperId);
         List<PaperRelation> relations = paperRelationRepository.findBySourcePaperIdOrTargetPaperId(paperId, paperId);
-        Map<Long, Paper> paper_map = new HashMap<>();
-        paper_map.put(center_paper.getId(), center_paper);
+        Map<Long, Paper> paperMap = new HashMap<>();
+        paperMap.put(centerPaper.getId(), centerPaper);
         for (PaperRelation relation : relations) {
-            paper_map.put(relation.getSourcePaper().getId(), relation.getSourcePaper());
-            paper_map.put(relation.getTargetPaper().getId(), relation.getTargetPaper());
+            paperMap.put(relation.getSourcePaper().getId(), relation.getSourcePaper());
+            paperMap.put(relation.getTargetPaper().getId(), relation.getTargetPaper());
         }
 
-        List<PaperGraphResponse.Node> nodes = paper_map.values().stream()
+        List<PaperGraphResponse.Node> nodes = paperMap.values().stream()
                 .map(paper -> new PaperGraphResponse.Node(
                         paper.getId(),
                         paper.getTitle(),
                         paper.getPublicationYear(),
-                        paper.getId().equals(center_paper.getId())
+                        paper.getId().equals(centerPaper.getId())
                 ))
                 .sorted(Comparator
                         .comparing(PaperGraphResponse.Node::highlighted).reversed()
@@ -117,7 +116,7 @@ public class PaperQueryService {
                 ))
                 .toList();
 
-        return new PaperGraphResponse(center_paper.getId(), nodes, edges);
+        return new PaperGraphResponse(centerPaper.getId(), nodes, edges);
     }
 
     /**
@@ -129,8 +128,19 @@ public class PaperQueryService {
      */
     @Transactional(readOnly = true)
     public PageResponse<ParseTaskResponse> listTasks(int page, int size) {
-        Page<ParseTask> task_page = parseTaskRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, size));
-        return PageResponse.from(task_page.map(PaperMapper::toTask));
+        List<ParseTask> sortedTasks = parseTaskRepository.findAll().stream()
+                .sorted(taskComparator())
+                .toList();
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.max(size, 1);
+        int fromIndex = Math.min(safePage * safeSize, sortedTasks.size());
+        int toIndex = Math.min(fromIndex + safeSize, sortedTasks.size());
+        PageImpl<ParseTask> taskPage = new PageImpl<>(
+                sortedTasks.subList(fromIndex, toIndex),
+                PageRequest.of(safePage, safeSize),
+                sortedTasks.size()
+        );
+        return PageResponse.from(taskPage.map(PaperMapper::toTask));
     }
 
     /**
@@ -160,13 +170,13 @@ public class PaperQueryService {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new java.util.ArrayList<>();
             if (StringUtils.hasText(keyword)) {
-                String like_keyword = "%" + keyword.trim().toLowerCase() + "%";
+                String likeKeyword = "%" + keyword.trim().toLowerCase() + "%";
                 predicates.add(criteriaBuilder.or(
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), like_keyword),
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("authors")), like_keyword),
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("abstractText")), like_keyword),
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("aiSummary")), like_keyword),
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("keywords")), like_keyword)
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("authors")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("venue")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("keywords")), likeKeyword),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("originalFileName")), likeKeyword)
                 ));
             }
             if (year != null) {
@@ -185,15 +195,15 @@ public class PaperQueryService {
      * @return 匹配标题表
      */
     private Map<Long, String> buildMatchedTitleMap(List<PaperReference> references) {
-        List<Long> matched_ids = references.stream()
+        List<Long> matchedIds = references.stream()
                 .map(PaperReference::getMatchedPaperId)
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList();
-        Map<Long, String> matched_titles = new HashMap<>();
-        paperRepository.findAllById(matched_ids)
-                .forEach(paper -> matched_titles.put(paper.getId(), paper.getTitle()));
-        return matched_titles;
+        Map<Long, String> matchedTitles = new HashMap<>();
+        paperRepository.findAllById(matchedIds)
+                .forEach(paper -> matchedTitles.put(paper.getId(), paper.getTitle()));
+        return matchedTitles;
     }
 
     /**
@@ -205,5 +215,27 @@ public class PaperQueryService {
     private Paper loadPaper(Long paperId) {
         return paperRepository.findById(paperId)
                 .orElseThrow(() -> new BusinessException("未找到对应论文"));
+    }
+
+    private Comparator<ParseTask> taskComparator() {
+        return Comparator
+                .comparingInt(this::taskStatusPriority)
+                .thenComparing(task -> isQueueManaged(task) ? task.getQueueOrder() : Long.MAX_VALUE)
+                .thenComparing(ParseTask::getUpdatedAt, Comparator.reverseOrder())
+                .thenComparing(ParseTask::getCreatedAt, Comparator.reverseOrder());
+    }
+
+    private int taskStatusPriority(ParseTask task) {
+        return switch (task.getStatus()) {
+            case PROCESSING -> 0;
+            case PENDING -> 1;
+            case PAUSED -> 2;
+            case FAILED -> 3;
+            case SUCCESS -> 4;
+        };
+    }
+
+    private boolean isQueueManaged(ParseTask task) {
+        return task.getStatus() == TaskStatus.PENDING || task.getStatus() == TaskStatus.PAUSED;
     }
 }

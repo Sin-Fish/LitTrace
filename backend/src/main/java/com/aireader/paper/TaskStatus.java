@@ -6,6 +6,7 @@ package com.aireader.paper;
 public enum TaskStatus {
     PENDING,
     PROCESSING,
+    PAUSED,
     SUCCESS,
     FAILED
 }

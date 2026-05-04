@@ -79,6 +79,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
+  ChatLineSquare,
   CollectionTag,
   Connection,
   DataAnalysis,
@@ -96,6 +97,7 @@ const sidebarOpen = ref(false)
 
 const navItems = [
   { name: 'home', label: '首页', icon: House },
+  { name: 'workbench', label: '工作台', icon: ChatLineSquare },
   { name: 'library', label: '资料库', icon: CollectionTag },
   { name: 'tasks', label: '处理队列', icon: DataAnalysis },
   { name: 'discover', label: '推荐发现', icon: Connection },

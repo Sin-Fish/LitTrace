@@ -31,33 +31,56 @@ public class PaperStorageService {
      * 保存上传的 PDF 文件。
      *
      * @param file 上传文件
-     * @return 已保存文件的信息
+     * @return 已保存文件的元信息
      */
     public StoredPaperFile store(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException("上传文件不能为空");
         }
 
-        String original_file_name = file.getOriginalFilename();
-        if (!StringUtils.hasText(original_file_name)) {
+        String originalFileName = file.getOriginalFilename();
+        if (!StringUtils.hasText(originalFileName)) {
             throw new BusinessException("上传文件必须包含文件名");
         }
-        if (!original_file_name.toLowerCase().endsWith(".pdf")) {
+        if (!originalFileName.toLowerCase().endsWith(".pdf")) {
             throw new BusinessException("当前 MVP 仅支持 PDF 文件上传");
         }
 
-        Path upload_dir = storageProperties.paperUploadDir().normalize().toAbsolutePath();
-        String sanitized_name = original_file_name.replaceAll("[^\\p{IsAlphabetic}\\p{IsDigit}\\._-]", "_");
-        String stored_file_name = FILE_TIME_FORMATTER.format(LocalDateTime.now()) + "_"
-                + UUID.randomUUID().toString().substring(0, 8) + "_" + sanitized_name;
-        Path target_path = upload_dir.resolve(stored_file_name);
+        Path uploadDir = storageProperties.paperUploadDir().normalize().toAbsolutePath();
+        String sanitizedName = originalFileName.replaceAll("[^\\p{IsAlphabetic}\\p{IsDigit}\\._-]", "_");
+        String storedFileName = FILE_TIME_FORMATTER.format(LocalDateTime.now()) + "_"
+                + UUID.randomUUID().toString().substring(0, 8) + "_" + sanitizedName;
+        Path targetPath = uploadDir.resolve(storedFileName);
 
         try {
-            Files.createDirectories(upload_dir);
-            file.transferTo(target_path);
-            return new StoredPaperFile(original_file_name, target_path);
+            Files.createDirectories(uploadDir);
+            file.transferTo(targetPath);
+            return new StoredPaperFile(originalFileName, targetPath);
         } catch (IOException exception) {
             throw new BusinessException("保存论文文件失败：" + exception.getMessage());
+        }
+    }
+
+    /**
+     * 删除已保存的原始文件。
+     *
+     * @param filePath 文件路径
+     */
+    public void deleteStoredFile(String filePath) {
+        if (!StringUtils.hasText(filePath)) {
+            return;
+        }
+
+        Path uploadDir = storageProperties.paperUploadDir().normalize().toAbsolutePath();
+        Path targetPath = Path.of(filePath).normalize().toAbsolutePath();
+        if (!targetPath.startsWith(uploadDir)) {
+            throw new BusinessException("拒绝删除存储目录之外的文件");
+        }
+
+        try {
+            Files.deleteIfExists(targetPath);
+        } catch (IOException exception) {
+            throw new BusinessException("删除原文文件失败：" + exception.getMessage());
         }
     }
 

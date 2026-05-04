@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Transactional persistence operations for parsing tasks.
+ * 解析任务事务性持久化操作。
  */
 @Service
 public class PaperParsingTxService {
@@ -17,6 +17,23 @@ public class PaperParsingTxService {
 
     public PaperParsingTxService(ParseTaskRepository parseTaskRepository) {
         this.parseTaskRepository = parseTaskRepository;
+    }
+
+    /**
+     * 认领下一个待执行任务并标记为处理中。
+     *
+     * @return 任务执行信息；若无待执行任务则返回 null
+     */
+    @Transactional
+    public TaskExecutionClaim claimNextPendingTask() {
+        ParseTask parseTask = parseTaskRepository.findTopByStatusOrderByQueueOrderAscCreatedAtAsc(TaskStatus.PENDING)
+                .orElse(null);
+        if (parseTask == null) {
+            return null;
+        }
+        parseTask.markProcessing();
+        parseTask.getPaper().markProcessing();
+        return new TaskExecutionClaim(parseTask.getId(), parseTask.getPaper().getFilePath());
     }
 
     /**
@@ -93,5 +110,14 @@ public class PaperParsingTxService {
     private ParseTask loadTask(Long taskId) {
         return parseTaskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException("未找到对应解析任务：" + taskId));
+    }
+
+    /**
+     * 已认领任务的执行参数。
+     *
+     * @param taskId 任务主键
+     * @param filePath 原文路径
+     */
+    public record TaskExecutionClaim(Long taskId, String filePath) {
     }
 }

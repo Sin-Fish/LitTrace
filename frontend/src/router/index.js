@@ -7,6 +7,7 @@ import LibraryView from '@/views/LibraryView.vue'
 import PaperDetailView from '@/views/PaperDetailView.vue'
 import PaperReaderView from '@/views/PaperReaderView.vue'
 import TasksView from '@/views/TasksView.vue'
+import WorkbenchView from '@/views/WorkbenchView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -23,6 +24,11 @@ const router = createRouter({
           path: 'home',
           name: 'home',
           component: HomeView,
+        },
+        {
+          path: 'workbench',
+          name: 'workbench',
+          component: WorkbenchView,
         },
         {
           path: 'library',

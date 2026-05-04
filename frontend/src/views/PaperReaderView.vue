@@ -17,7 +17,16 @@
 
     <div v-else-if="paper" class="reader-grid">
       <section class="pdf-view">
-        <iframe :src="`${fileUrl}#toolbar=1&navpanes=0`" title="论文原文预览" class="pdf-frame"></iframe>
+        <iframe
+          v-if="previewUrl"
+          :src="`${previewUrl}#toolbar=1&navpanes=0`"
+          title="论文原文预览"
+          class="pdf-frame"
+        ></iframe>
+        <div v-else class="pdf-empty">
+          <h2>原文暂时无法预览</h2>
+          <p>{{ fileError || '正在准备预览内容。' }}</p>
+        </div>
       </section>
 
       <aside class="reader-side">
@@ -124,7 +133,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
@@ -145,6 +154,8 @@ const asking = ref(false)
 const activeMiniTab = ref('summary')
 const readerQuestion = ref('')
 const readerAnswer = ref(null)
+const previewUrl = ref('')
+const fileError = ref('')
 
 const miniTabs = [
   { value: 'summary', label: '梗概' },
@@ -153,8 +164,6 @@ const miniTabs = [
   { value: 'metadata', label: '元数据' },
 ]
 
-const fileUrl = computed(() => getPaperFileUrl(props.paperId))
-
 watch(
   () => props.paperId,
   async () => {
@@ -162,8 +171,11 @@ watch(
     activeMiniTab.value = 'summary'
     readerQuestion.value = ''
     readerAnswer.value = null
+    revokePreviewUrl()
+    fileError.value = ''
     try {
       paper.value = await getPaperDetail(props.paperId)
+      await loadPreviewFile()
     } finally {
       loading.value = false
     }
@@ -171,12 +183,46 @@ watch(
   { immediate: true },
 )
 
+onBeforeUnmount(() => {
+  revokePreviewUrl()
+})
+
 function goDetail() {
   router.push({ name: 'paper-detail', params: { paperId: props.paperId } })
 }
 
 function openFile() {
-  window.open(fileUrl.value, '_blank', 'noopener')
+  window.open(getPaperFileUrl(props.paperId), '_blank', 'noopener')
+}
+
+async function loadPreviewFile() {
+  try {
+    const response = await fetch(getPaperFileUrl(props.paperId))
+    if (!response.ok) {
+      fileError.value = await extractErrorMessage(response)
+      return
+    }
+    const blob = await response.blob()
+    previewUrl.value = URL.createObjectURL(blob)
+  } catch (error) {
+    fileError.value = error.message || '原文预览加载失败'
+  }
+}
+
+async function extractErrorMessage(response) {
+  try {
+    const payload = await response.json()
+    return payload?.message || '原文预览加载失败'
+  } catch {
+    return '原文预览加载失败'
+  }
+}
+
+function revokePreviewUrl() {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value)
+    previewUrl.value = ''
+  }
 }
 
 async function submitReaderQuestion() {
@@ -225,6 +271,23 @@ async function submitReaderQuestion() {
   height: 100%;
   min-height: 640px;
   border: 0;
+}
+
+.pdf-empty {
+  height: 100%;
+  min-height: 640px;
+  padding: 24px;
+  background: #fff;
+}
+
+.pdf-empty h2 {
+  margin-bottom: 8px;
+}
+
+.pdf-empty p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
 }
 
 .reader-side {
@@ -319,7 +382,8 @@ async function submitReaderQuestion() {
     height: auto;
   }
 
-  .pdf-frame {
+  .pdf-frame,
+  .pdf-empty {
     min-height: 72vh;
   }
 }

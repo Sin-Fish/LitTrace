@@ -41,6 +41,7 @@
 
         <div class="quick-actions">
           <button class="app-btn" type="button" @click="goReader">查看原文</button>
+          <button class="app-btn secondary" type="button" @click="goWorkbench">去工作台提问</button>
           <button class="app-btn secondary" type="button" @click="goLibrary">返回资料库</button>
           <button class="app-btn secondary" type="button" @click="openEditDialog">修正信息</button>
         </div>
@@ -258,6 +259,10 @@ function goLibrary() {
 
 function goReader() {
   router.push({ name: 'paper-reader', params: { paperId: props.paperId } })
+}
+
+function goWorkbench() {
+  router.push({ name: 'workbench', query: { paperId: props.paperId } })
 }
 
 function openEditDialog() {

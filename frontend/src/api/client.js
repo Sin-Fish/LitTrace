@@ -33,3 +33,7 @@ export async function apiPost(url, data, config = {}) {
 export async function apiPut(url, data, config = {}) {
   return unwrap(await client.put(url, data, config))
 }
+
+export async function apiDelete(url, config = {}) {
+  return unwrap(await client.delete(url, config))
+}

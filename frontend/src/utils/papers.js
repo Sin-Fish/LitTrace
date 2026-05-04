@@ -9,6 +9,7 @@ export const taskStatusMeta = {
   SUCCESS: { label: '成功', type: 'success', className: 'success' },
   PROCESSING: { label: '处理中', type: 'warning', className: 'warning' },
   PENDING: { label: '排队中', type: 'info', className: 'info' },
+  PAUSED: { label: '已暂停', type: 'info', className: 'info' },
   FAILED: { label: '失败', type: 'danger', className: 'danger' },
 }
 
@@ -57,8 +58,11 @@ export function summarizeTaskCounts(tasks = []) {
       if (task.status === 'PENDING' || task.status === 'PROCESSING') {
         accumulator.processing += 1
       }
+      if (task.status === 'PAUSED') {
+        accumulator.paused += 1
+      }
       return accumulator
     },
-    { total: 0, success: 0, failed: 0, processing: 0 },
+    { total: 0, success: 0, failed: 0, processing: 0, paused: 0 },
   )
 }

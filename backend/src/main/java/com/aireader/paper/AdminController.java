@@ -2,6 +2,7 @@ package com.aireader.paper;
 
 import com.aireader.core.api.ApiResponse;
 import com.aireader.core.api.PageResponse;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +43,42 @@ public class AdminController {
     }
 
     /**
+     * 将排队中的任务前置。
+     *
+     * @param taskId 任务主键
+     * @return 空响应
+     */
+    @PostMapping("/tasks/{taskId}/front")
+    public ApiResponse<Void> moveTaskToFront(@PathVariable Long taskId) {
+        paperCommandService.moveTaskToFront(taskId);
+        return ApiResponse.success("任务已前置", null);
+    }
+
+    /**
+     * 暂停排队中的任务。
+     *
+     * @param taskId 任务主键
+     * @return 空响应
+     */
+    @PostMapping("/tasks/{taskId}/pause")
+    public ApiResponse<Void> pauseTask(@PathVariable Long taskId) {
+        paperCommandService.pauseTask(taskId);
+        return ApiResponse.success("任务已暂停", null);
+    }
+
+    /**
+     * 恢复暂停中的任务。
+     *
+     * @param taskId 任务主键
+     * @return 空响应
+     */
+    @PostMapping("/tasks/{taskId}/resume")
+    public ApiResponse<Void> resumeTask(@PathVariable Long taskId) {
+        paperCommandService.resumeTask(taskId);
+        return ApiResponse.success("任务已恢复并重新进入队列", null);
+    }
+
+    /**
      * 重试解析任务。
      *
      * @param taskId 任务主键
@@ -51,6 +88,18 @@ public class AdminController {
     public ApiResponse<Void> retryTask(@PathVariable Long taskId) {
         paperCommandService.retryTask(taskId);
         return ApiResponse.success("任务已重新入队", null);
+    }
+
+    /**
+     * 删除一个任务。
+     *
+     * @param taskId 任务主键
+     * @return 空响应
+     */
+    @DeleteMapping("/tasks/{taskId}")
+    public ApiResponse<Void> deleteTask(@PathVariable Long taskId) {
+        paperCommandService.deleteTask(taskId);
+        return ApiResponse.success("任务已删除", null);
     }
 
     /**

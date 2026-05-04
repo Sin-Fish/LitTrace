@@ -24,6 +24,7 @@
             <div class="quick-actions">
               <button class="app-btn" type="button" @click="openUploadFlow">上传 PDF</button>
               <button class="app-btn secondary" type="button" @click="goLibrary">进入资料库</button>
+              <button class="app-btn secondary" type="button" @click="goWorkbench">进入工作台</button>
               <button class="app-btn secondary" type="button" @click="goTasks">查看队列</button>
             </div>
           </div>
@@ -215,6 +216,10 @@ function goLibrary() {
 
 function goTasks() {
   router.push({ name: 'tasks' })
+}
+
+function goWorkbench() {
+  router.push({ name: 'workbench' })
 }
 
 function goPaperDetail(paperId) {

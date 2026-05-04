@@ -1,5 +1,6 @@
 package com.aireader.paper;
 
+import com.aireader.core.exception.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -38,12 +39,18 @@ public class ParseTask {
     @Column(nullable = false, length = 32)
     private TaskStatus status;
 
+    @Column(name = "queue_order", nullable = false)
+    private long queueOrder;
+
     @Lob
     @Column(name = "error_message")
     private String errorMessage;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     @Column(name = "started_at")
     private LocalDateTime startedAt;
@@ -54,11 +61,13 @@ public class ParseTask {
     protected ParseTask() {
     }
 
-    private ParseTask(Paper paper) {
+    private ParseTask(Paper paper, long queueOrder) {
         this.paper = paper;
         this.taskType = TaskType.PAPER_PARSE;
         this.status = TaskStatus.PENDING;
+        this.queueOrder = queueOrder;
         this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
     }
 
     /**
@@ -68,7 +77,18 @@ public class ParseTask {
      * @return 解析任务
      */
     public static ParseTask create(Paper paper) {
-        return new ParseTask(paper);
+        return new ParseTask(paper, System.currentTimeMillis());
+    }
+
+    /**
+     * 创建新的解析任务并指定排队顺序。
+     *
+     * @param paper 所属论文
+     * @param queueOrder 排队顺序
+     * @return 解析任务
+     */
+    public static ParseTask create(Paper paper, long queueOrder) {
+        return new ParseTask(paper, queueOrder);
     }
 
     /**
@@ -79,6 +99,7 @@ public class ParseTask {
         this.errorMessage = null;
         this.startedAt = LocalDateTime.now();
         this.finishedAt = null;
+        touch();
     }
 
     /**
@@ -88,6 +109,7 @@ public class ParseTask {
         this.status = TaskStatus.SUCCESS;
         this.errorMessage = null;
         this.finishedAt = LocalDateTime.now();
+        touch();
     }
 
     /**
@@ -99,87 +121,102 @@ public class ParseTask {
         this.status = TaskStatus.FAILED;
         this.errorMessage = errorMessage;
         this.finishedAt = LocalDateTime.now();
+        touch();
+    }
+
+    /**
+     * 将任务前置到队头。
+     *
+     * @param queueOrder 新的队列顺序
+     */
+    public void moveToFront(long queueOrder) {
+        ensureStatus(TaskStatus.PENDING, "只有排队中的任务可以前置");
+        this.queueOrder = queueOrder;
+        touch();
+    }
+
+    /**
+     * 暂停一个尚未开始的任务。
+     */
+    public void pause() {
+        ensureStatus(TaskStatus.PENDING, "只有排队中的任务可以暂停");
+        this.status = TaskStatus.PAUSED;
+        touch();
+    }
+
+    /**
+     * 恢复一个已暂停的任务。
+     */
+    public void resume() {
+        ensureStatus(TaskStatus.PAUSED, "只有暂停中的任务可以恢复");
+        this.status = TaskStatus.PENDING;
+        touch();
     }
 
     /**
      * 重置任务以支持重试。
+     *
+     * @param queueOrder 新的队列顺序
      */
-    public void resetForRetry() {
+    public void resetForRetry(long queueOrder) {
+        if (this.status == TaskStatus.PROCESSING) {
+            throw new BusinessException("处理中任务不能直接重试");
+        }
         this.status = TaskStatus.PENDING;
+        this.queueOrder = queueOrder;
         this.errorMessage = null;
         this.startedAt = null;
         this.finishedAt = null;
+        touch();
     }
 
-    /**
-     * 获取主键。
-     *
-     * @return 主键
-     */
     public Long getId() {
         return id;
     }
 
-    /**
-     * 获取所属论文。
-     *
-     * @return 论文实体
-     */
     public Paper getPaper() {
         return paper;
     }
 
-    /**
-     * 获取任务类型。
-     *
-     * @return 任务类型
-     */
     public TaskType getTaskType() {
         return taskType;
     }
 
-    /**
-     * 获取任务状态。
-     *
-     * @return 任务状态
-     */
     public TaskStatus getStatus() {
         return status;
     }
 
-    /**
-     * 获取错误消息。
-     *
-     * @return 错误消息
-     */
+    public long getQueueOrder() {
+        return queueOrder;
+    }
+
     public String getErrorMessage() {
         return errorMessage;
     }
 
-    /**
-     * 获取创建时间。
-     *
-     * @return 创建时间
-     */
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
-    /**
-     * 获取开始时间。
-     *
-     * @return 开始时间
-     */
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
     public LocalDateTime getStartedAt() {
         return startedAt;
     }
 
-    /**
-     * 获取完成时间。
-     *
-     * @return 完成时间
-     */
     public LocalDateTime getFinishedAt() {
         return finishedAt;
+    }
+
+    private void ensureStatus(TaskStatus expectedStatus, String message) {
+        if (this.status != expectedStatus) {
+            throw new BusinessException(message);
+        }
+    }
+
+    private void touch() {
+        this.updatedAt = LocalDateTime.now();
     }
 }

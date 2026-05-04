@@ -24,22 +24,33 @@ public class PaperParsingWorker {
     }
 
     /**
-     * Parse one paper task on the dedicated async executor.
+     * Parse one paper task synchronously after claiming it inside the current thread.
      *
      * @param taskId task id
      */
-    @Async("paperTaskExecutor")
     public void processTask(Long taskId) {
-        String filePath = null;
+        String filePath = paperParsingTxService.markTaskProcessing(taskId);
+        runParsing(taskId, filePath);
+    }
+
+    /**
+     * Parse one already-claimed paper task on the dedicated async executor.
+     *
+     * @param taskId task id
+     * @param filePath paper file path
+     */
+    @Async("paperTaskExecutor")
+    public void processClaimedTask(Long taskId, String filePath) {
+        runParsing(taskId, filePath);
+    }
+
+    private void runParsing(Long taskId, String filePath) {
         try {
-            filePath = paperParsingTxService.markTaskProcessing(taskId);
             AiPaperClient.ParsePdfResponse parseResult = aiPaperClient.parsePaper(filePath);
             paperParsingTxService.saveParseResult(taskId, parseResult);
             paperRelationService.rebuildAllRelations();
         } catch (Exception exception) {
-            paperParsingTxService.markTaskFailed(taskId, filePath == null
-                    ? exception.getMessage()
-                    : "解析失败：" + exception.getMessage());
+            paperParsingTxService.markTaskFailed(taskId, "解析失败：" + exception.getMessage());
         }
     }
 }
