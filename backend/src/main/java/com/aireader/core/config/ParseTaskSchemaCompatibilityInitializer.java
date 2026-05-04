@@ -75,6 +75,7 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
                     """);
             jdbcTemplate.execute("alter table parse_task alter column queue_order set not null");
             jdbcTemplate.execute("alter table parse_task alter column updated_at set not null");
+            patched |= ensureStatusColumnAllowsPaused(connection);
             patched |= ensureStatusConstraintAllowsPaused();
 
             if (patched) {
@@ -83,6 +84,24 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to patch legacy parse_task schema", exception);
         }
+    }
+
+    private boolean ensureStatusColumnAllowsPaused(Connection connection) throws SQLException {
+        String typeName = columnTypeName(connection, "parse_task", "status");
+        if (typeName == null) {
+            return false;
+        }
+
+        String normalizedType = normalize(typeName);
+        if (!normalizedType.startsWith("ENUM(") || normalizedType.contains("'PAUSED'")) {
+            return false;
+        }
+
+        jdbcTemplate.execute("""
+                alter table parse_task
+                alter column status enum('FAILED', 'PENDING', 'PROCESSING', 'PAUSED', 'SUCCESS')
+                """);
+        return true;
     }
 
     private boolean ensureStatusConstraintAllowsPaused() {
@@ -116,6 +135,21 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
                 check (status in ('PENDING', 'PROCESSING', 'PAUSED', 'SUCCESS', 'FAILED'))
                 """);
         return true;
+    }
+
+    private String columnTypeName(Connection connection, String tableName, String columnName) throws SQLException {
+        DatabaseMetaData metaData = connection.getMetaData();
+        try (ResultSet resultSet = metaData.getColumns(connection.getCatalog(), null, tableName, columnName)) {
+            if (resultSet.next()) {
+                return resultSet.getString("TYPE_NAME");
+            }
+        }
+        try (ResultSet resultSet = metaData.getColumns(connection.getCatalog(), null, normalize(tableName), normalize(columnName))) {
+            if (resultSet.next()) {
+                return resultSet.getString("TYPE_NAME");
+            }
+        }
+        return null;
     }
 
     private boolean tableExists(Connection connection, String tableName) throws SQLException {

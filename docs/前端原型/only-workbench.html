@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIReader · 工作台原型（再优化版）</title>
+  <style>
+    :root{
+      --bg:#f6f5f2;
+      --panel:#ffffff;
+      --panel-soft:#fbfaf7;
+      --line:#e6e2d9;
+      --line-strong:#d8d3c8;
+      --text:#1f2328;
+      --text-soft:#404652;
+      --muted:#6b7280;
+      --muted-2:#98a1ae;
+      --primary:#1f4e79;
+      --primary-soft:#eef4f9;
+      --user-soft:#f4f1eb;
+      --radius:12px;
+      --side:226px;
+      --top:58px;
+      --history:286px;
+      --history-collapsed:0px;
+      --font:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    }
+
+    *{box-sizing:border-box}
+    html,body{
+      margin:0;
+      width:100%;
+      height:100%;
+      overflow:hidden;
+      background:var(--bg);
+      color:var(--text);
+      font-family:var(--font);
+      font-size:14px;
+    }
+    button,input,textarea{font:inherit}
+    button{cursor:pointer}
+
+    .app{
+      width:100vw;
+      height:100vh;
+      display:grid;
+      grid-template-columns:var(--side) minmax(0,1fr);
+      overflow:hidden;
+    }
+
+    .sidebar{
+      height:100vh;
+      border-right:1px solid var(--line);
+      background:var(--panel-soft);
+      padding:16px 12px;
+      display:flex;
+      flex-direction:column;
+      gap:18px;
+      overflow:hidden;
+    }
+    .brand{
+      padding:0 6px 12px;
+      border-bottom:1px solid var(--line);
+    }
+    .brand-main{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-weight:740;
+      letter-spacing:-.01em;
+    }
+    .brand-mark{
+      width:26px;
+      height:26px;
+      border-radius:7px;
+      display:grid;
+      place-items:center;
+      background:var(--text);
+      color:#fff;
+      font-size:12px;
+      font-weight:800;
+    }
+    .brand-sub{
+      margin-top:6px;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.45;
+    }
+
+    .nav-group{display:grid;gap:4px}
+    .nav-label{
+      padding:0 8px 4px;
+      color:var(--muted-2);
+      font-size:11px;
+      font-weight:700;
+      letter-spacing:.04em;
+    }
+    .nav-btn{
+      width:100%;
+      min-height:36px;
+      border:0;
+      border-radius:9px;
+      background:transparent;
+      color:var(--text-soft);
+      padding:7px 8px;
+      display:flex;
+      align-items:center;
+      gap:9px;
+      text-align:left;
+    }
+    .nav-btn:hover{background:#efede7}
+    .nav-btn.active{
+      background:#e9e6df;
+      box-shadow:inset 3px 0 0 var(--primary);
+      color:var(--text);
+      font-weight:680;
+    }
+    .nav-icon{
+      width:18px;
+      color:var(--muted);
+      font-size:12px;
+      text-align:center;
+    }
+
+    .sidebar-note{
+      margin-top:auto;
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      background:#fff;
+      padding:10px;
+      color:var(--muted);
+      line-height:1.5;
+      font-size:12px;
+    }
+    .sidebar-note b{
+      display:block;
+      color:var(--text-soft);
+      margin-bottom:4px;
+    }
+
+    .main{
+      min-width:0;
+      height:100vh;
+      display:grid;
+      grid-template-rows:var(--top) minmax(0,1fr);
+      overflow:hidden;
+    }
+
+    .topbar{
+      height:var(--top);
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding:10px 18px;
+      border-bottom:1px solid var(--line);
+      background:rgba(246,245,242,.92);
+      backdrop-filter:blur(12px);
+    }
+    .search{
+      position:relative;
+      flex:1;
+      max-width:760px;
+      min-width:240px;
+    }
+    .search input{
+      width:100%;
+      height:36px;
+      border:1px solid var(--line);
+      border-radius:9px;
+      background:#fff;
+      outline:none;
+      padding:0 12px 0 34px;
+      color:var(--text);
+    }
+    .search input:focus{
+      border-color:#bcc8d3;
+      box-shadow:0 0 0 3px rgba(31,78,121,.08);
+    }
+    .search::before{
+      content:"⌕";
+      position:absolute;
+      left:11px;
+      top:6px;
+      color:var(--muted-2);
+      font-size:17px;
+    }
+    .top-actions{
+      margin-left:auto;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      flex:0 0 auto;
+    }
+    .btn{
+      border:1px solid transparent;
+      background:var(--primary);
+      color:#fff;
+      min-height:34px;
+      padding:0 12px;
+      border-radius:9px;
+      font-weight:650;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:7px;
+      white-space:nowrap;
+    }
+    .btn:hover{background:#183e61}
+    .btn.secondary{
+      background:#fff;
+      color:var(--text-soft);
+      border-color:var(--line);
+    }
+    .btn.secondary:hover{background:#f3f2ef}
+    .signal{
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--muted);
+      border-radius:999px;
+      min-height:34px;
+      padding:0 11px;
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .dot{
+      width:7px;
+      height:7px;
+      border-radius:50%;
+      background:#b78016;
+    }
+
+    .workbench-shell{
+      height:calc(100vh - var(--top));
+      min-height:0;
+      display:grid;
+      grid-template-columns:var(--history) minmax(0,1fr);
+      overflow:hidden;
+      transition:grid-template-columns .18s ease;
+    }
+    .workbench-shell.history-collapsed{
+      grid-template-columns:0px minmax(0,1fr);
+    }
+
+    .history-panel{
+      min-width:0;
+      min-height:0;
+      border-right:1px solid var(--line);
+      background:var(--panel-soft);
+      position:relative;
+      overflow:visible;
+      display:grid;
+      grid-template-rows:auto minmax(0,1fr);
+      z-index:8;
+    }
+    .history-main{
+      min-height:0;
+      min-width:0;
+      display:grid;
+      grid-template-rows:auto minmax(0,1fr);
+      overflow:hidden;
+    }
+    .workbench-shell.history-collapsed .history-main{
+      display:none;
+    }
+    .workbench-shell.history-collapsed .history-panel{
+      background:transparent;
+      border-right:0;
+    }
+    .history-collapsed-label{
+      display:none;
+    }
+
+    .history-edge-toggle{
+      position:absolute;
+      top:50%;
+      right:-18px;
+      transform:translateY(-50%);
+      width:18px;
+      height:72px;
+      border:1px solid var(--line);
+      border-left:0;
+      border-radius:0 10px 10px 0;
+      background:var(--panel);
+      color:#8a8f98;
+      display:grid;
+      place-items:center;
+      z-index:30;
+      box-shadow:none;
+      transition:background .14s ease, color .14s ease, border-color .14s ease;
+      font-size:13px;
+      font-weight:700;
+      line-height:1;
+      padding:0;
+    }
+    .history-edge-toggle:hover{
+      background:#f7f6f3;
+      color:var(--text);
+      border-color:var(--line-strong);
+      border-left:0;
+      transform:translateY(-50%);
+    }
+    .history-edge-toggle:active{
+      background:#f1efea;
+      transform:translateY(-50%);
+    }
+    .workbench-shell.history-collapsed .history-edge-toggle{
+      right:-18px;
+      top:50%;
+      width:18px;
+      height:72px;
+      border-radius:0 10px 10px 0;
+      box-shadow:none;
+    }
+
+    .panel-head{
+      padding:13px 14px;
+      border-bottom:1px solid var(--line);
+      background:rgba(251,250,247,.96);
+    }
+    .panel-title{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:10px;
+    }
+    h1,h2,h3,p{margin-top:0}
+    h2{
+      margin:0 0 4px 0;
+      font-size:15px;
+      font-weight:720;
+    }
+    h3{
+      margin:0 0 6px 0;
+      font-size:13px;
+      font-weight:700;
+    }
+    .desc{
+      color:var(--muted);
+      line-height:1.55;
+      margin:0;
+      font-size:12px;
+    }
+    .new-chat-btn{
+      width:100%;
+      justify-content:center;
+      margin-top:10px;
+    }
+
+    .history-scroll{
+      min-height:0;
+      overflow:auto;
+      padding:12px;
+      display:grid;
+      gap:12px;
+      align-content:start;
+    }
+    .group-title{
+      color:var(--muted-2);
+      font-size:11px;
+      font-weight:700;
+      text-transform:uppercase;
+      letter-spacing:.04em;
+      padding:0 4px;
+      margin-bottom:-2px;
+    }
+    .history-item{
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:12px;
+      padding:10px;
+      display:grid;
+      gap:7px;
+      min-width:0;
+      transition:.14s ease;
+    }
+    .history-item:hover{background:#faf9f6}
+    .history-item.active{
+      background:#eef4f9;
+      border-color:#d8e5ef;
+    }
+    .row-top{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:8px;
+      min-width:0;
+    }
+    .title-2line{
+      display:-webkit-box;
+      -webkit-box-orient:vertical;
+      -webkit-line-clamp:2;
+      overflow:hidden;
+      line-height:1.42;
+      max-height:calc(1.42em * 2);
+    }
+    .history-title{
+      font-size:13px;
+      font-weight:650;
+      color:var(--text);
+      flex:1;
+      min-width:0;
+    }
+    .history-meta{
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.45;
+    }
+
+    .icon-btn{
+      width:28px;
+      height:28px;
+      border-radius:8px;
+      border:1px solid transparent;
+      background:transparent;
+      color:var(--muted);
+      display:grid;
+      place-items:center;
+      flex:0 0 auto;
+    }
+    .icon-btn:hover{
+      background:#f0efeb;
+      border-color:var(--line);
+      color:var(--text);
+    }
+
+    .menu-wrap{position:relative}
+    .menu{
+      position:absolute;
+      right:0;
+      top:calc(100% + 6px);
+      width:160px;
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:10px;
+      box-shadow:0 10px 24px rgba(15,23,42,.08);
+      display:none;
+      padding:6px;
+      z-index:30;
+    }
+    .menu.show{display:block}
+    .menu button{
+      width:100%;
+      min-height:34px;
+      border:0;
+      background:transparent;
+      text-align:left;
+      padding:0 10px;
+      border-radius:8px;
+      color:var(--text-soft);
+    }
+    .menu button:hover{background:#f3f2ef}
+    .menu button.danger{color:#b42318}
+
+    .chat-area{
+      min-width:0;
+      min-height:0;
+      display:grid;
+      grid-template-rows:auto minmax(0,1fr) auto;
+      overflow:hidden;
+      background:var(--bg);
+    }
+
+    .chat-header{
+      padding:12px 20px 10px;
+      border-bottom:1px solid var(--line);
+      background:rgba(246,245,242,.94);
+      min-width:0;
+    }
+    .chat-title-row{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:9px;
+      min-width:0;
+    }
+    .chat-title-wrap{
+      min-width:0;
+      display:grid;
+      gap:3px;
+    }
+    .chat-title{
+      margin:0;
+      font-size:18px;
+      font-weight:760;
+      letter-spacing:-.02em;
+      max-width:860px;
+    }
+    .chat-title-controls{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      flex:0 0 auto;
+    }
+    .route{
+      color:var(--muted);
+      font-size:12px;
+      background:#fff;
+      border:1px solid var(--line);
+      padding:5px 9px;
+      border-radius:999px;
+      white-space:nowrap;
+    }
+
+    .chat-scroll{
+      min-height:0;
+      overflow:auto;
+      padding:20px 20px 18px;
+      display:block;
+    }
+    .chat-inner{
+      width:min(100%, 980px);
+      margin:0 auto;
+      display:grid;
+      gap:18px;
+      align-content:start;
+    }
+
+    .empty-state{
+      display:none;
+      width:100%;
+    }
+    .empty-state.active{display:block}
+    .empty-card{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:18px;
+      display:grid;
+      gap:14px;
+    }
+    .empty-card h2{
+      margin:0 0 6px 0;
+      font-size:18px;
+      font-weight:760;
+    }
+    .prompt-grid{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:10px;
+    }
+    .prompt-chip{
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:12px;
+      padding:11px;
+      text-align:left;
+      color:var(--text-soft);
+      line-height:1.55;
+      min-height:58px;
+    }
+    .prompt-chip:hover{
+      background:#faf9f6;
+      border-color:var(--line-strong);
+    }
+
+    .conversation{
+      display:grid;
+      gap:18px;
+    }
+    .conversation.hidden{display:none}
+
+    .message-row{
+      width:100%;
+      display:flex;
+      align-items:flex-start;
+      gap:10px;
+    }
+    .message-row.ai-row{
+      justify-content:flex-start;
+    }
+    .message-row.user-row{
+      justify-content:flex-end;
+    }
+    .message-cluster{
+      max-width:min(78%, 740px);
+      display:flex;
+      align-items:flex-start;
+      gap:10px;
+    }
+    .user-row .message-cluster{
+      justify-content:flex-end;
+      flex-direction:row;
+      margin-left:auto;
+    }
+    .ai-row .message-cluster{
+      justify-content:flex-start;
+      flex-direction:row;
+    }
+
+    .avatar{
+      width:30px;
+      height:30px;
+      border-radius:9px;
+      display:grid;
+      place-items:center;
+      font-size:12px;
+      font-weight:800;
+      flex:0 0 auto;
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--text);
+    }
+    .avatar.ai{
+      background:var(--primary-soft);
+      color:var(--primary);
+      border-color:#d8e5ef;
+    }
+    .avatar.user{
+      background:var(--user-soft);
+      color:#5f5445;
+    }
+
+    .message-bubble{
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:16px;
+      padding:14px 14px 10px;
+      line-height:1.68;
+      color:var(--text-soft);
+      min-width:220px;
+    }
+    .message-bubble.user{
+      background:var(--user-soft);
+    }
+    .message-bubble p{
+      margin:0 0 8px 0;
+    }
+    .message-bubble p:last-child{
+      margin-bottom:0;
+    }
+    .bubble-head{
+      font-size:12px;
+      font-weight:700;
+      color:#667085;
+      margin-bottom:8px;
+    }
+    .bubble-foot{
+      margin-top:10px;
+      display:flex;
+      justify-content:flex-end;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1;
+    }
+
+    .evidence-box{
+      margin-top:10px;
+      display:grid;
+      gap:7px;
+    }
+    .evidence-item{
+      border-left:3px solid #cbd5df;
+      background:#fbfaf8;
+      padding:8px 10px;
+      color:var(--muted);
+      line-height:1.5;
+      font-size:12px;
+    }
+
+    .bottom-dock{
+      padding:10px 20px 14px;
+      border-top:1px solid rgba(229,226,218,.72);
+      background:var(--bg);
+      display:grid;
+      gap:10px;
+    }
+    .bottom-inner{
+      width:min(100%, 980px);
+      margin:0 auto;
+      display:grid;
+      gap:10px;
+    }
+
+    .context-popover{
+      display:none;
+      max-width:720px;
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:14px;
+      box-shadow:0 10px 28px rgba(15,23,42,.06);
+      overflow:hidden;
+    }
+    .context-popover.active{display:block}
+    .popover-head{
+      padding:12px 14px;
+      border-bottom:1px solid var(--line);
+      background:#fbfaf8;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .popover-head h3{
+      margin:0 0 4px 0;
+      font-size:14px;
+    }
+    .popover-body{
+      padding:14px;
+      display:grid;
+      gap:12px;
+    }
+
+    .bubble-row{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      align-items:center;
+    }
+    .context-bubble{
+      min-height:30px;
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--text-soft);
+      border-radius:999px;
+      padding:0 10px;
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      font-size:12px;
+      font-weight:640;
+    }
+    .context-bubble:hover{
+      background:#f4f2ee;
+      border-color:var(--line-strong);
+    }
+    .context-bubble.active{
+      background:#eef4f9;
+      color:var(--primary);
+      border-color:#d8e5ef;
+    }
+    .context-bubble .sub{
+      color:var(--muted);
+      font-weight:600;
+    }
+
+    .seg-row{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+    }
+    .seg{
+      min-height:32px;
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--text-soft);
+      border-radius:999px;
+      padding:0 12px;
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      font-weight:640;
+    }
+    .seg.active{
+      background:#e9e6df;
+      color:var(--text);
+      border-color:var(--line-strong);
+    }
+    .setting-list{
+      display:grid;
+      gap:10px;
+    }
+    .setting-item{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      padding:10px 12px;
+      border:1px solid var(--line);
+      border-radius:12px;
+      background:#fff;
+    }
+    .setting-item strong{
+      display:block;
+      margin-bottom:3px;
+      font-size:13px;
+    }
+    .setting-item p{
+      margin:0;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.5;
+    }
+    .switch{
+      width:38px;
+      height:22px;
+      border-radius:999px;
+      background:#d8e5ef;
+      position:relative;
+      flex:0 0 auto;
+      margin-top:2px;
+    }
+    .switch::after{
+      content:"";
+      position:absolute;
+      top:3px;
+      left:19px;
+      width:16px;
+      height:16px;
+      border-radius:50%;
+      background:#1f4e79;
+    }
+
+    .doc-list{
+      display:grid;
+      gap:8px;
+    }
+    .doc-item{
+      border:1px solid var(--line);
+      border-radius:10px;
+      padding:10px;
+      background:#fff;
+      display:grid;
+      gap:4px;
+    }
+    .doc-title{
+      font-size:13px;
+      font-weight:650;
+      line-height:1.42;
+    }
+    .doc-meta{
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.45;
+    }
+    .summary-box{
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:12px;
+      background:#fbfaf8;
+      color:var(--text-soft);
+      line-height:1.6;
+      font-size:13px;
+    }
+
+    .composer{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:16px;
+      padding:10px;
+      box-shadow:0 8px 24px rgba(15,23,42,.04);
+    }
+    .composer textarea{
+      width:100%;
+      height:68px;
+      max-height:108px;
+      border:0;
+      resize:none;
+      outline:none;
+      color:var(--text);
+      line-height:1.6;
+      padding:2px 2px 8px;
+      background:transparent;
+      font-family:inherit;
+      font-size:14px;
+    }
+    .composer-bottom{
+      border-top:1px solid var(--line);
+      padding-top:8px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    .composer-actions{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+    .text-btn{
+      border:0;
+      background:transparent;
+      color:var(--muted);
+      padding:0;
+      font-size:12px;
+      font-weight:620;
+    }
+    .text-btn:hover{color:var(--text)}
+
+    .toast{
+      position:fixed;
+      right:20px;
+      bottom:20px;
+      max-width:360px;
+      background:#202124;
+      color:#fff;
+      padding:11px 13px;
+      border-radius:8px;
+      font-size:13px;
+      line-height:1.5;
+      opacity:0;
+      transform:translateY(8px);
+      transition:.18s ease;
+      z-index:90;
+    }
+    .toast.active{
+      opacity:1;
+      transform:translateY(0);
+    }
+
+    @media (max-width:1060px){
+      .app{grid-template-columns:1fr}
+      .sidebar{display:none}
+      .workbench-shell{grid-template-columns:260px minmax(0,1fr)}
+      .workbench-shell.history-collapsed{grid-template-columns:0px minmax(0,1fr)}
+    }
+
+    @media (max-width:820px){
+      html,body{overflow:auto}
+      .app,.main{
+        height:auto;
+        min-height:100vh;
+      }
+      .topbar{
+        height:auto;
+        padding:10px;
+        flex-wrap:wrap;
+      }
+      .workbench-shell,
+      .workbench-shell.history-collapsed{
+        height:calc(100vh - 58px);
+        grid-template-columns:minmax(0,1fr);
+      }
+      .history-panel{display:none}
+      .chat-header,.chat-scroll,.bottom-dock{
+        padding-left:14px;
+        padding-right:14px;
+      }
+      .prompt-grid{grid-template-columns:1fr}
+      .route{display:none}
+      .chat-inner,.bottom-inner{width:100%}
+      .message-cluster{max-width:92%}
+      .context-popover{max-width:100%}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-main">
+          <span class="brand-mark">AR</span>
+          <span>AIReader</span>
+        </div>
+        <div class="brand-sub">论文库、引用关系、原文问答。</div>
+      </div>
+
+      <nav class="nav-group">
+        <div class="nav-label">主菜单</div>
+        <button class="nav-btn"><span class="nav-icon">⌂</span>首页</button>
+        <button class="nav-btn active"><span class="nav-icon">≣</span>工作台</button>
+        <button class="nav-btn"><span class="nav-icon">▱</span>资料库</button>
+        <button class="nav-btn"><span class="nav-icon">↻</span>处理队列</button>
+        <button class="nav-btn"><span class="nav-icon">◇</span>推荐发现</button>
+      </nav>
+
+      <nav class="nav-group">
+        <div class="nav-label">主题快捷入口</div>
+        <button class="nav-btn"><span class="nav-icon">#</span>RAG</button>
+        <button class="nav-btn"><span class="nav-icon">#</span>LLM Agent</button>
+        <button class="nav-btn"><span class="nav-icon">#</span>知识追踪</button>
+        <button class="nav-btn"><span class="nav-icon">#</span>引用图谱</button>
+      </nav>
+
+      <div class="sidebar-note">
+        <b>这版重点</b>
+        会话管理收起后不保留整条边栏，只保留一个贴边的极简控制柄；对话流集中在中间。
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="search">
+          <input placeholder="搜索论文、作者、关键词、摘要内容" />
+        </div>
+        <div class="top-actions">
+          <button class="btn">上传 PDF</button>
+          <button class="signal"><span class="dot"></span>6 篇资料可问答</button>
+        </div>
+      </header>
+
+      <section class="workbench-shell" id="workbenchShell">
+        <aside class="history-panel">
+          <button class="history-edge-toggle" id="historyToggleBtn" title="收起/展开会话管理">‹</button>
+          <div class="history-main">
+            <div class="panel-head">
+              <div class="panel-title">
+                <div>
+                  <h2>会话管理</h2>
+                  <p class="desc">历史按问题组织，标题最多两行。</p>
+                </div>
+              </div>
+              <button class="btn new-chat-btn" id="newChatBtn">＋ 新建对话</button>
+            </div>
+
+            <div class="history-scroll">
+              <div class="group-title">今天</div>
+
+              <div class="history-item active">
+                <div class="row-top">
+                  <div class="history-title title-2line">哪些论文适合作为 RAG 与引用图谱结合的系统基础？如果只能选 3 篇该怎么定？</div>
+                  <div class="menu-wrap">
+                    <button class="icon-btn menu-trigger">···</button>
+                    <div class="menu">
+                      <button>重命名会话</button>
+                      <button>复制会话链接</button>
+                      <button class="danger">删除当前会话</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="history-meta">全库问答 · 5 条消息 · 2 分钟前</div>
+              </div>
+
+              <div class="history-item">
+                <div class="row-top">
+                  <div class="history-title title-2line">如果要补一篇综述，当前资料库最缺哪个方向？</div>
+                  <div class="menu-wrap">
+                    <button class="icon-btn menu-trigger">···</button>
+                    <div class="menu">
+                      <button>重命名会话</button>
+                      <button>归档</button>
+                      <button class="danger">删除当前会话</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="history-meta">全库问答 · 7 条消息 · 18 分钟前</div>
+              </div>
+
+              <div class="history-item">
+                <div class="row-top">
+                  <div class="history-title title-2line">Pattern-based Knowledge Component Extraction 的核心方法是什么？</div>
+                  <div class="menu-wrap">
+                    <button class="icon-btn menu-trigger">···</button>
+                    <div class="menu">
+                      <button>重命名会话</button>
+                      <button>归档</button>
+                      <button class="danger">删除当前会话</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="history-meta">单篇论文 · 4 条消息 · 35 分钟前</div>
+              </div>
+
+              <div class="group-title">最近</div>
+
+              <div class="history-item">
+                <div class="row-top">
+                  <div class="history-title title-2line">比较 DKT、AKT、KTP 的建模思路差异</div>
+                  <div class="menu-wrap">
+                    <button class="icon-btn menu-trigger">···</button>
+                    <div class="menu">
+                      <button>重命名会话</button>
+                      <button>归档</button>
+                      <button class="danger">删除当前会话</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="history-meta">关联资料 · 6 条消息 · 昨天</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <section class="chat-area">
+          <div class="chat-header">
+            <div class="chat-title-row">
+              <div class="chat-title-wrap">
+                <h1 class="chat-title title-2line" id="chatTitle">哪些论文适合作为 RAG 与引用图谱结合的系统基础？如果只能选 3 篇该怎么定？</h1>
+                <p class="desc">当前会话 · 全库问答 · 返回证据片段</p>
+              </div>
+
+              <div class="chat-title-controls">
+                <div class="menu-wrap">
+                  <button class="icon-btn menu-trigger">···</button>
+                  <div class="menu">
+                    <button>重命名当前会话</button>
+                    <button>复制会话链接</button>
+                    <button>导出会话</button>
+                    <button class="danger">删除当前会话</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chat-scroll">
+            <div class="chat-inner">
+              <section class="empty-state" id="emptyState">
+                <div class="empty-card">
+                  <div>
+                    <h2>资料库问答</h2>
+                    <p class="desc">新建对话时显示此入口。选择问题后进入正常聊天流。</p>
+                  </div>
+                  <div class="prompt-grid">
+                    <button class="prompt-chip">资料库里哪些论文更适合作为 RAG 与引用图谱结合的系统基础？</button>
+                    <button class="prompt-chip">如果要补一篇综述，当前资料库最缺哪个方向？</button>
+                    <button class="prompt-chip">从已有资料中，哪些论文最适合支持引用图谱设计？</button>
+                    <button class="prompt-chip">对比 DKT、AKT、KTP 的核心建模思路和适用场景。</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="conversation" id="conversation">
+                <div class="message-row user-row">
+                  <div class="message-cluster">
+                    <div class="message-bubble user">
+                      <p>资料库里哪些论文更适合作为 RAG 与引用图谱结合的系统基础？我想为这个系统选一组实现参考。</p>
+                      <div class="bubble-foot">刚刚</div>
+                    </div>
+                    <div class="avatar user">你</div>
+                  </div>
+                </div>
+
+                <div class="message-row ai-row">
+                  <div class="message-cluster">
+                    <div class="avatar ai">AI</div>
+                    <div class="message-bubble">
+                      <div class="bubble-head">AIReader · 已检索全库</div>
+                      <p>如果目标是做“论文管理 + RAG 问答 + 引用图谱”的系统基础，我会优先参考三类资料：</p>
+                      <p><b>1. RAG 基础：</b>《Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks》适合解释检索增强的基本范式。</p>
+                      <p><b>2. 图谱 / 关系：</b>与 citation graph、知识图谱构建相关的论文适合支撑图谱模块设计，尤其是引用匹配、关系建模和相关论文召回。</p>
+                      <p><b>3. 交互层参考：</b>如果系统还涉及阅读助手或问答代理，Generative Agents、ReAct、Chain-of-Thought 相关论文可作为交互设计参考。</p>
+                      <div class="evidence-box">
+                        <div class="evidence-item">证据 1 · RAG 论文摘要片段：将参数化模型与外部检索记忆结合，用于知识密集型任务。</div>
+                        <div class="evidence-item">证据 2 · 当前资料库关键词：RAG、citation graph、evidence QA、knowledge component。</div>
+                      </div>
+                      <div class="bubble-foot">刚刚</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="message-row user-row">
+                  <div class="message-cluster">
+                    <div class="message-bubble user">
+                      <p>那如果我要做课程项目，第一版最该先放弃什么，不要把范围做炸？</p>
+                      <div class="bubble-foot">刚刚</div>
+                    </div>
+                    <div class="avatar user">你</div>
+                  </div>
+                </div>
+
+                <div class="message-row ai-row">
+                  <div class="message-cluster">
+                    <div class="avatar ai">AI</div>
+                    <div class="message-bubble">
+                      <div class="bubble-head">AIReader · 回答</div>
+                      <p>第一版最该放弃的是复杂推荐系统和花哨图数据库部署。你真正需要跑通的是：</p>
+                      <p>PDF 入库 → 任务处理 → 资料详情 → 阅读器 → 证据型问答 → 一跳引用图谱。</p>
+                      <p>如果这条主链没跑通，推荐、多 agent、复杂规划都只是噪声。</p>
+                      <div class="bubble-foot">刚刚</div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="bottom-dock">
+            <div class="bottom-inner">
+              <div class="context-popover" id="contextPopover">
+                <div class="popover-head">
+                  <div>
+                    <h3 id="popoverTitle">上下文设置</h3>
+                    <p class="desc" id="popoverDesc">控制当前回答的检索范围和证据策略。</p>
+                  </div>
+                  <button class="icon-btn" id="closePopoverBtn">✕</button>
+                </div>
+                <div class="popover-body" id="popoverBody"></div>
+              </div>
+
+              <div class="bubble-row">
+                <button class="context-bubble" data-type="range">范围 <span class="sub">全库问答</span></button>
+                <button class="context-bubble" data-type="evidence">证据 <span class="sub">已开启</span></button>
+                <button class="context-bubble" data-type="docs">命中资料 <span class="sub">3 篇</span></button>
+                <button class="context-bubble" data-type="summary">会话摘要 <span class="sub">已生成</span></button>
+              </div>
+
+              <div class="composer">
+                <textarea placeholder="继续追问：例如“如果只保留 3 篇基础论文，你会怎么选？为什么？”"></textarea>
+                <div class="composer-bottom">
+                  <div class="composer-actions">
+                    <button class="text-btn">＋ 添加资料</button>
+                    <button class="text-btn">引用当前会话</button>
+                    <button class="text-btn">清空上下文</button>
+                  </div>
+                  <div class="composer-actions">
+                    <button class="btn secondary">停止生成</button>
+                    <button class="btn">发送问题</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <template id="tpl-range">
+    <div class="seg-row">
+      <button class="seg">当前论文</button>
+      <button class="seg">关联资料</button>
+      <button class="seg active">全库问答</button>
+    </div>
+    <div class="summary-box">当前回答会在整个资料库范围内检索。适合做综述、比较、补方向和找系统基础文献。</div>
+  </template>
+
+  <template id="tpl-evidence">
+    <div class="setting-list">
+      <div class="setting-item">
+        <div><strong>返回证据片段</strong><p>在回答中附上命中的摘要块或正文片段。</p></div>
+        <span class="switch"></span>
+      </div>
+      <div class="setting-item">
+        <div><strong>显示来源论文</strong><p>返回命中的论文标题与作者信息，便于回到详情页核对。</p></div>
+        <span class="switch"></span>
+      </div>
+      <div class="setting-item">
+        <div><strong>显示页码</strong><p>如果原文可定位，优先返回页码和段落位置。</p></div>
+        <span class="switch"></span>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-docs">
+    <div class="doc-list">
+      <div class="doc-item">
+        <div class="doc-title title-2line">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</div>
+        <div class="doc-meta">Lewis et al. · RAG 基础</div>
+      </div>
+      <div class="doc-item">
+        <div class="doc-title title-2line">Generative Agents: Interactive Simulacra of Human Behavior</div>
+        <div class="doc-meta">Park et al. · 交互参考</div>
+      </div>
+      <div class="doc-item">
+        <div class="doc-title title-2line">paper-02-citation-graph</div>
+        <div class="doc-meta">系统自有资料 · 图谱方向</div>
+      </div>
+    </div>
+    <div class="seg-row">
+      <button class="btn secondary">浏览资料库</button>
+      <button class="btn secondary">清空命中</button>
+    </div>
+  </template>
+
+  <template id="tpl-summary">
+    <div class="summary-box">已讨论：系统基础论文、RAG 与引用图谱的实现参考、课程项目范围控制。当前会话主要关注“课程项目第一版应保留哪些核心能力”。</div>
+    <div class="seg-row">
+      <button class="btn secondary">刷新摘要</button>
+      <button class="btn secondary">清空摘要</button>
+    </div>
+  </template>
+
+  <script>
+    const shell = document.getElementById('workbenchShell');
+    const historyToggleBtn = document.getElementById('historyToggleBtn');
+    const newChatBtn = document.getElementById('newChatBtn');
+    const emptyState = document.getElementById('emptyState');
+    const conversation = document.getElementById('conversation');
+    const chatTitle = document.getElementById('chatTitle');
+    const toast = document.getElementById('toast');
+
+    const popover = document.getElementById('contextPopover');
+    const popoverTitle = document.getElementById('popoverTitle');
+    const popoverDesc = document.getElementById('popoverDesc');
+    const popoverBody = document.getElementById('popoverBody');
+    const closePopoverBtn = document.getElementById('closePopoverBtn');
+    const contextBubbles = document.querySelectorAll('.context-bubble');
+
+    const popoverConfig = {
+      range: { title: '检索范围', desc: '控制这一次提问在什么范围内检索。', template: 'tpl-range' },
+      evidence: { title: '证据策略', desc: '控制回答返回哪些证据信息。', template: 'tpl-evidence' },
+      docs: { title: '命中资料', desc: '查看本次会话已纳入或命中的资料。', template: 'tpl-docs' },
+      summary: { title: '会话摘要', desc: '查看当前会话的自动摘要和主题记忆。', template: 'tpl-summary' }
+    };
+
+    function showToast(text) {
+      toast.textContent = text;
+      toast.classList.add('active');
+      setTimeout(() => toast.classList.remove('active'), 1800);
+    }
+
+    historyToggleBtn.addEventListener('click', () => {
+      const collapsed = shell.classList.toggle('history-collapsed');
+      historyToggleBtn.textContent = collapsed ? '›' : '‹';
+      historyToggleBtn.title = collapsed ? '展开会话管理' : '收起会话管理';
+    });
+
+    newChatBtn.addEventListener('click', () => {
+      emptyState.classList.add('active');
+      conversation.classList.add('hidden');
+      chatTitle.textContent = '新建对话';
+      closePopover();
+      showToast('已切换到新建对话');
+    });
+
+    document.querySelectorAll('.prompt-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        emptyState.classList.remove('active');
+        conversation.classList.remove('hidden');
+        chatTitle.textContent = chip.textContent.trim();
+        showToast('已使用快捷问题创建新会话');
+      });
+    });
+
+    function renderPopover(type) {
+      const cfg = popoverConfig[type];
+      if (!cfg) return;
+      popoverTitle.textContent = cfg.title;
+      popoverDesc.textContent = cfg.desc;
+      popoverBody.innerHTML = '';
+      const tpl = document.getElementById(cfg.template);
+      popoverBody.appendChild(tpl.content.cloneNode(true));
+      popover.classList.add('active');
+      contextBubbles.forEach(btn => btn.classList.toggle('active', btn.dataset.type === type));
+    }
+
+    function closePopover() {
+      popover.classList.remove('active');
+      contextBubbles.forEach(btn => btn.classList.remove('active'));
+    }
+
+    contextBubbles.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('active')) {
+          closePopover();
+          return;
+        }
+        renderPopover(btn.dataset.type);
+      });
+    });
+
+    closePopoverBtn.addEventListener('click', closePopover);
+
+    document.querySelectorAll('.menu-trigger').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.menu').forEach(menu => {
+          if (menu !== btn.nextElementSibling) menu.classList.remove('show');
+        });
+        btn.nextElementSibling.classList.toggle('show');
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.menu-wrap')) {
+        document.querySelectorAll('.menu').forEach(menu => menu.classList.remove('show'));
+      }
+    });
+
+    document.querySelectorAll('.menu button').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showToast(btn.textContent.trim());
+        btn.closest('.menu').classList.remove('show');
+      });
+    });
+  </script>
+</body>
+</html>
