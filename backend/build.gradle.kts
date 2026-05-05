@@ -1,10 +1,10 @@
-plugins {
+﻿plugins {
     id("org.springframework.boot") version "3.3.4"
     id("io.spring.dependency-management") version "1.1.4"
     id("java")
 }
 
-group = "com.aireader"
+group = "com.littrace"
 version = "0.1.0"
 java.sourceCompatibility = JavaVersion.VERSION_21
 
@@ -31,9 +31,10 @@ tasks.withType<Test> {
 }
 
 springBoot {
-    mainClass.set("com.aireader.AiReaderApplication")
+    mainClass.set("com.littrace.LitTraceApplication")
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     jvmArgs = listOf("-Dfile.encoding=UTF-8")
 }
+

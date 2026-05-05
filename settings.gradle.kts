@@ -1,3 +1,3 @@
-rootProject.name = "aireader"
+rootProject.name = "littrace"
 
 include(":backend")

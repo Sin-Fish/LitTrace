@@ -1,6 +1,6 @@
-spring:
+﻿spring:
   application:
-    name: AIReader
+    name: LitTrace
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/aireader}
     username: ${DB_USERNAME:postgres}
@@ -28,7 +28,7 @@ server:
 logging:
   level:
     root: ${LOG_LEVEL:INFO}
-    com.aireader: DEBUG
+    com.littrace: DEBUG
 
 app:
   storage:
@@ -36,3 +36,4 @@ app:
   ai:
     base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
     timeout: ${AI_SERVICE_TIMEOUT:30s}
+

@@ -1,8 +1,8 @@
 {
-  "name": "aireader-frontend",
+  "name": "littrace-frontend",
   "version": "1.0.0",
   "private": true,
-  "description": "AIReader 的论文管理与辅助阅读前端",
+  "description": "文脉（LitTrace）的论文管理与辅助阅读前端",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",

@@ -3,7 +3,7 @@ version: "3.9"
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: aireader-postgres
+    container_name: littrace-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -14,20 +14,20 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
-      - aireader-network
+      - littrace-network
 
   ai-service:
     build: ./ai-service
-    container_name: aireader-ai-service
+    container_name: littrace-ai-service
     restart: unless-stopped
     ports:
       - "8000:8000"
     networks:
-      - aireader-network
+      - littrace-network
 
   backend:
     build: ./backend
-    container_name: aireader-backend
+    container_name: littrace-backend
     restart: unless-stopped
     depends_on:
       - postgres
@@ -43,21 +43,21 @@ services:
     ports:
       - "8080:8080"
     networks:
-      - aireader-network
+      - littrace-network
 
   frontend:
     build: ./frontend
-    container_name: aireader-frontend
+    container_name: littrace-frontend
     restart: unless-stopped
     depends_on:
       - backend
     ports:
       - "80:80"
     networks:
-      - aireader-network
+      - littrace-network
 
 networks:
-  aireader-network:
+  littrace-network:
     driver: bridge
 
 volumes:

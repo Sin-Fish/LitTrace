@@ -211,8 +211,8 @@ import {
   pauseTask,
   resumeTask,
   retryTask,
-} from '@/api/papers'
-import { formatDateTime, getTaskStatusMeta } from '@/utils/papers'
+} from '@/modules/papers/api/papers'
+import { formatDateTime, getTaskStatusMeta } from '@/modules/papers/utils/papers'
 
 const router = useRouter()
 const taskStepLabels = ['解析', '摘要', '向量', '引用']

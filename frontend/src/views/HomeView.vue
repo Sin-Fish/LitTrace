@@ -128,14 +128,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import UploadFlowDialog from '@/components/papers/UploadFlowDialog.vue'
-import { listPapers, listTasks } from '@/api/papers'
+import { listPapers, listTasks } from '@/modules/papers/api/papers'
+import UploadFlowDialog from '@/modules/papers/components/UploadFlowDialog.vue'
 import {
   formatDateTime,
   getParseStatusMeta,
   getTaskStatusMeta,
   summarizeTaskCounts,
-} from '@/utils/papers'
+} from '@/modules/papers/utils/papers'
 
 const router = useRouter()
 

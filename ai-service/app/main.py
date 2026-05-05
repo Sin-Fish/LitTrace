@@ -16,9 +16,9 @@ from .services.summarizer import build_summary
 
 
 app = FastAPI(
-    title="AIReader AI Service",
+    title="LitTrace AI Service",
     version="0.1.0",
-    description="为 AIReader 提供 PDF 解析、摘要生成与证据驱动问答能力。",
+    description="为文脉（LitTrace）提供 PDF 解析、摘要生成与证据驱动问答能力。",
 )
 
 

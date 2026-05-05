@@ -3,10 +3,10 @@
     <aside class="shell-sidebar" :class="{ open: sidebarOpen }">
       <div class="brand">
         <div class="brand-main">
-          <span class="brand-mark">AR</span>
-          <span>AIReader</span>
+          <span class="brand-mark">LT</span>
+          <span>文脉</span>
         </div>
-        <p class="brand-sub">论文库、引用关系、原文阅读。</p>
+        <p class="brand-sub">LitTrace · 论文库、图谱与阅读工作台</p>
       </div>
 
       <nav class="nav-group">
@@ -81,7 +81,7 @@ import {
   House,
 } from '@element-plus/icons-vue'
 
-import { listTasks } from '@/api/papers'
+import { listTasks } from '@/modules/papers/api/papers'
 
 const route = useRoute()
 const router = useRouter()

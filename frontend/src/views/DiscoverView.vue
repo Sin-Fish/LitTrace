@@ -33,7 +33,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { listPapers } from '@/api/papers'
+import { listPapers } from '@/modules/papers/api/papers'
 
 const router = useRouter()
 const papers = ref([])

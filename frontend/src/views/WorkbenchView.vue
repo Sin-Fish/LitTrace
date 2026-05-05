@@ -140,7 +140,7 @@
 
                   <div class="message-bubble" :class="{ user: message.role === 'user' }">
                     <div v-if="message.role === 'assistant'" class="bubble-head">
-                      {{ message.pending ? 'AIReader · 正在检索' : `AIReader · ${bubbleScopeLabel(message.scope)}` }}
+                      {{ message.pending ? 'LitTrace · 正在检索' : `LitTrace · ${bubbleScopeLabel(message.scope)}` }}
                     </div>
                     <p v-for="line in splitParagraphs(message.content)" :key="line">{{ line }}</p>
 
@@ -301,10 +301,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { listPapers } from '@/api/papers'
+import { listPapers } from '@/modules/papers/api/papers'
 import { apiPost } from '@/api/client'
 
-const STORAGE_KEY = 'aireader-workbench-sessions-v2'
+const STORAGE_KEY = 'littrace-workbench-sessions-v3'
 
 const route = useRoute()
 const router = useRouter()
@@ -876,7 +876,7 @@ function exportActiveSession() {
     `范围：${scopeLabel(activeSession.value.scope)}`,
     '',
     ...activeSession.value.messages.flatMap((message) => [
-      `${message.role === 'assistant' ? 'AIReader' : '你'}：${message.content}`,
+      `${message.role === 'assistant' ? 'LitTrace' : '你'}：${message.content}`,
       ...(message.evidences || []).map((evidence) => `  - ${evidence.paperTitle}: ${evidence.excerpt}`),
       '',
     ]),

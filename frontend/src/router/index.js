@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import AppShell from '@/layouts/AppShell.vue'
+import LibraryView from '@/modules/papers/views/LibraryView.vue'
+import PaperDetailView from '@/modules/papers/views/PaperDetailView.vue'
+import PaperReaderView from '@/modules/papers/views/PaperReaderView.vue'
 import DiscoverView from '@/views/DiscoverView.vue'
 import HomeView from '@/views/HomeView.vue'
-import LibraryView from '@/views/LibraryView.vue'
-import PaperDetailView from '@/views/PaperDetailView.vue'
-import PaperReaderView from '@/views/PaperReaderView.vue'
 import TasksView from '@/views/TasksView.vue'
 import WorkbenchView from '@/views/WorkbenchView.vue'
 
