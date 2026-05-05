@@ -42,6 +42,10 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
 
     void ensureLegacyParseTaskColumns() {
         try (Connection connection = dataSource.getConnection()) {
+            if (!isH2Database(connection)) {
+                return;
+            }
+
             if (!tableExists(connection, "parse_task")) {
                 return;
             }
@@ -84,6 +88,11 @@ public class ParseTaskSchemaCompatibilityInitializer implements ApplicationRunne
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to patch legacy parse_task schema", exception);
         }
+    }
+
+    private boolean isH2Database(Connection connection) throws SQLException {
+        String databaseProductName = connection.getMetaData().getDatabaseProductName();
+        return databaseProductName != null && databaseProductName.toUpperCase(Locale.ROOT).contains("H2");
     }
 
     private boolean ensureStatusColumnAllowsPaused(Connection connection) throws SQLException {
