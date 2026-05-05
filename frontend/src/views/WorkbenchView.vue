@@ -23,8 +23,8 @@
           </div>
 
           <div class="history-scroll">
-            <template v-if="groupedSessions.today.length > 0">
-              <div class="group-title">今天</div>
+            <TransitionGroup v-if="groupedSessions.today.length > 0" name="history-stack" tag="div" class="history-group-list">
+              <div key="today-title" class="group-title">今天</div>
               <button
                 v-for="session in groupedSessions.today"
                 :key="session.id"
@@ -48,10 +48,10 @@
                 </div>
                 <div class="history-meta">{{ buildHistoryMeta(session) }}</div>
               </button>
-            </template>
+            </TransitionGroup>
 
-            <template v-if="groupedSessions.recent.length > 0">
-              <div class="group-title">最近</div>
+            <TransitionGroup v-if="groupedSessions.recent.length > 0" name="history-stack" tag="div" class="history-group-list">
+              <div key="recent-title" class="group-title">最近</div>
               <button
                 v-for="session in groupedSessions.recent"
                 :key="session.id"
@@ -75,7 +75,7 @@
                 </div>
                 <div class="history-meta">{{ buildHistoryMeta(session) }}</div>
               </button>
-            </template>
+            </TransitionGroup>
 
             <div v-if="visibleSessions.length === 0" class="history-empty">
               <p>还没有会话，先用一个问题开始。</p>
@@ -87,10 +87,12 @@
       <section class="chat-area">
         <div class="chat-header">
           <div class="chat-title-row">
-            <div class="chat-title-wrap">
-              <h1 class="chat-title title-2line">{{ chatTitle }}</h1>
-              <p class="desc">{{ chatSubtitle }}</p>
-            </div>
+            <Transition name="title-switch" mode="out-in">
+              <div :key="activeSessionId || 'draft'" class="chat-title-wrap">
+                <h1 class="chat-title title-2line">{{ chatTitle }}</h1>
+                <p class="desc">{{ chatSubtitle }}</p>
+              </div>
+            </Transition>
 
             <div class="chat-title-controls">
               <div class="menu-wrap">
@@ -106,9 +108,10 @@
           </div>
         </div>
 
-        <div class="chat-scroll">
+        <div ref="chatScrollRef" class="chat-scroll">
           <div class="chat-inner">
-            <section class="empty-state" :class="{ active: showEmptyState }">
+            <Transition name="chat-stage" mode="out-in">
+            <section v-if="showEmptyState" key="empty" class="empty-state active">
               <div class="empty-card">
                 <div>
                   <h2>资料库问答</h2>
@@ -128,7 +131,8 @@
               </div>
             </section>
 
-            <section class="conversation" :class="{ hidden: showEmptyState }">
+            <section v-else key="conversation" class="conversation">
+              <TransitionGroup name="message-stack" tag="div" class="conversation-list">
               <div
                 v-for="message in activeMessages"
                 :key="message.id"
@@ -138,7 +142,7 @@
                 <div class="message-cluster">
                   <div v-if="message.role === 'assistant'" class="avatar ai">AI</div>
 
-                  <div class="message-bubble" :class="{ user: message.role === 'user' }">
+                  <div class="message-bubble" :class="{ user: message.role === 'user', pending: message.pending }">
                     <div v-if="message.role === 'assistant'" class="bubble-head">
                       {{ message.pending ? 'LitTrace · 正在检索' : `LitTrace · ${bubbleScopeLabel(message.scope)}` }}
                     </div>
@@ -164,13 +168,17 @@
                   <div v-if="message.role === 'user'" class="avatar user">你</div>
                 </div>
               </div>
+              </TransitionGroup>
             </section>
+            </Transition>
           </div>
         </div>
 
         <div class="bottom-dock">
           <div class="bottom-inner">
-            <div class="context-popover" :class="{ active: !!activePopover }" @click.stop>
+            <div ref="bubbleDockRef" class="bubble-dock">
+            <Transition name="popover-panel" mode="out-in">
+            <div v-if="activePopover" :key="activePopover" ref="contextPopoverRef" class="context-popover" :style="popoverInlineStyle" @click.stop>
               <div class="popover-head">
                 <div>
                   <h3>{{ popoverTitle }}</h3>
@@ -254,20 +262,23 @@
                 </template>
               </div>
             </div>
+            </Transition>
 
             <div class="bubble-row">
-              <button class="context-bubble" :class="{ active: activePopover === 'range' }" type="button" @click.stop="togglePopover('range')">
+              <button class="context-bubble" :class="{ active: activePopover === 'range' }" data-popover-key="range" type="button" @click.stop="togglePopover('range')">
                 范围 <span class="sub">{{ currentScopeLabel }}</span>
               </button>
-              <button class="context-bubble" :class="{ active: activePopover === 'evidence' }" type="button" @click.stop="togglePopover('evidence')">
+              <button class="context-bubble" :class="{ active: activePopover === 'evidence' }" data-popover-key="evidence" type="button" @click.stop="togglePopover('evidence')">
                 证据 <span class="sub">{{ evidenceBubbleLabel }}</span>
               </button>
-              <button class="context-bubble" :class="{ active: activePopover === 'docs' }" type="button" @click.stop="togglePopover('docs')">
+              <button class="context-bubble" :class="{ active: activePopover === 'docs' }" data-popover-key="docs" type="button" @click.stop="togglePopover('docs')">
                 命中资料 <span class="sub">{{ contextDocuments.length }} 篇</span>
               </button>
-              <button class="context-bubble" :class="{ active: activePopover === 'summary' }" type="button" @click.stop="togglePopover('summary')">
+              <button class="context-bubble" :class="{ active: activePopover === 'summary' }" data-popover-key="summary" type="button" @click.stop="togglePopover('summary')">
                 会话摘要 <span class="sub">{{ activeSummary ? '已生成' : '待生成' }}</span>
               </button>
+            </div>
+
             </div>
 
             <div class="composer" @click.stop>
@@ -297,7 +308,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -314,6 +325,10 @@ const openMenuKey = ref('')
 const activePopover = ref('')
 const loadingAsk = ref(false)
 const composerText = ref('')
+const bubbleDockRef = ref(null)
+const chatScrollRef = ref(null)
+const contextPopoverRef = ref(null)
+const popoverInlineStyle = ref({})
 const papers = ref([])
 const sessions = ref(loadSessions())
 const activeSessionId = ref(resolveInitialSessionId())
@@ -509,6 +524,37 @@ watch(
   { deep: true },
 )
 
+watch(
+  () => activeSessionId.value,
+  async () => {
+    await nextTick()
+    scrollChatViewport(showEmptyState.value ? 'auto' : 'smooth')
+  },
+)
+
+watch(
+  () => activeMessages.value.length,
+  async (nextLength, previousLength) => {
+    if (nextLength === previousLength) {
+      return
+    }
+    await nextTick()
+    scrollChatViewport(previousLength > 0 ? 'smooth' : 'auto')
+  },
+)
+
+watch(
+  () => activePopover.value,
+  async (value) => {
+    if (!value) {
+      popoverInlineStyle.value = {}
+      return
+    }
+    await nextTick()
+    updatePopoverPosition()
+  },
+)
+
 onMounted(async () => {
   const response = await listPapers({ page: 0, size: 80 })
   papers.value = response.items
@@ -517,7 +563,57 @@ onMounted(async () => {
     activeSessionId.value = visibleSessions.value[0].id
   }
   syncRoute()
+  window.addEventListener('resize', handleWorkbenchResize)
 })
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleWorkbenchResize)
+})
+
+function handleWorkbenchResize() {
+  if (!activePopover.value) {
+    return
+  }
+  updatePopoverPosition()
+}
+
+function updatePopoverPosition() {
+  const dock = bubbleDockRef.value
+  const popover = contextPopoverRef.value
+  if (!dock || !popover || !activePopover.value) {
+    return
+  }
+
+  const anchor = dock.querySelector(`.context-bubble[data-popover-key="${activePopover.value}"]`)
+  if (!anchor) {
+    return
+  }
+
+  const dockRect = dock.getBoundingClientRect()
+  const anchorRect = anchor.getBoundingClientRect()
+  const popoverRect = popover.getBoundingClientRect()
+  const anchorCenter = anchorRect.left - dockRect.left + anchorRect.width / 2
+  const maxLeft = Math.max(0, dockRect.width - popoverRect.width)
+  const left = Math.min(Math.max(anchorCenter - popoverRect.width / 2, 0), maxLeft)
+  const arrowLeft = Math.min(Math.max(anchorCenter - left, 24), Math.max(popoverRect.width - 24, 24))
+
+  popoverInlineStyle.value = {
+    left: `${left}px`,
+    '--popover-arrow-left': `${arrowLeft}px`,
+  }
+}
+
+function scrollChatViewport(behavior = 'smooth') {
+  const container = chatScrollRef.value
+  if (!container) {
+    return
+  }
+  if (showEmptyState.value) {
+    container.scrollTo({ top: 0, behavior })
+    return
+  }
+  container.scrollTo({ top: container.scrollHeight, behavior })
+}
 
 function loadSessions() {
   try {
@@ -602,14 +698,17 @@ function createSession(question) {
 }
 
 function toggleMenu(menuKey) {
+  closePopover()
   openMenuKey.value = openMenuKey.value === menuKey ? '' : menuKey
 }
 
 function closeTransientUi() {
   openMenuKey.value = ''
+  closePopover()
 }
 
 function togglePopover(popoverKey) {
+  openMenuKey.value = ''
   activePopover.value = activePopover.value === popoverKey ? '' : popoverKey
 }
 
@@ -1018,6 +1117,7 @@ function goLibrary() {
   display: grid;
   grid-template-columns: 286px minmax(0, 1fr);
   overflow: hidden;
+  transition: grid-template-columns 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .workbench-shell.history-collapsed {
@@ -1034,6 +1134,7 @@ function goLibrary() {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   z-index: 5;
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .history-main {
@@ -1042,15 +1143,21 @@ function goLibrary() {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
-}
-
-.workbench-shell.history-collapsed .history-main {
-  display: none;
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 180ms ease, transform 220ms ease;
 }
 
 .workbench-shell.history-collapsed .history-panel {
   border-right: 0;
   background: transparent;
+}
+
+.workbench-shell.history-collapsed .history-main {
+  opacity: 0;
+  transform: translateX(-14px);
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .history-edge-toggle {
@@ -1149,6 +1256,12 @@ function goLibrary() {
   align-content: start;
 }
 
+.history-group-list {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
 .group-title {
   color: var(--muted-2);
   font-size: 11px;
@@ -1167,16 +1280,23 @@ function goLibrary() {
   display: grid;
   gap: 7px;
   min-width: 0;
-  transition: 140ms ease;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
 .history-item:hover {
   background: #faf9f6;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
 }
 
 .history-item.active {
   background: #eef4f9;
   border-color: #d8e5ef;
+  box-shadow: 0 12px 28px rgba(31, 78, 121, 0.08);
 }
 
 .item-button {
@@ -1352,6 +1472,11 @@ function goLibrary() {
   align-content: start;
 }
 
+.conversation-list {
+  display: grid;
+  gap: 18px;
+}
+
 .empty-state {
   display: none;
 }
@@ -1464,10 +1589,21 @@ function goLibrary() {
   line-height: 1.68;
   color: var(--text-soft);
   min-width: 220px;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
 }
 
 .message-bubble.user {
   background: #f4f1eb;
+}
+
+.message-bubble.pending {
+  border-color: #d8e5ef;
+  box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.04), 0 12px 26px rgba(31, 78, 121, 0.06);
+  animation: pending-glow 1.8s ease-in-out infinite;
 }
 
 .message-bubble p {
@@ -1526,20 +1662,43 @@ function goLibrary() {
   margin: 0 auto;
   display: grid;
   gap: 10px;
+  position: relative;
+  overflow: visible;
+}
+
+.bubble-dock {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  overflow: visible;
 }
 
 .context-popover {
-  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 12px);
+  width: min(720px, calc(100vw - 88px));
   max-width: 720px;
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 14px;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
   overflow: hidden;
+  z-index: 12;
+  transform-origin: var(--popover-arrow-left, 32px) bottom;
 }
 
-.context-popover.active {
-  display: block;
+.context-popover::before {
+  content: '';
+  position: absolute;
+  left: var(--popover-arrow-left, 32px);
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: translateX(-50%) rotate(45deg);
 }
 
 .popover-head {
@@ -1563,6 +1722,8 @@ function goLibrary() {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  position: relative;
+  z-index: 2;
 }
 
 .context-bubble {
@@ -1772,6 +1933,65 @@ function goLibrary() {
 
 .text-btn:hover {
   color: var(--text);
+}
+
+.history-stack-enter-active,
+.history-stack-leave-active,
+.message-stack-enter-active,
+.message-stack-leave-active,
+.title-switch-enter-active,
+.title-switch-leave-active,
+.chat-stage-enter-active,
+.chat-stage-leave-active,
+.popover-panel-enter-active,
+.popover-panel-leave-active {
+  transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.history-stack-enter-from,
+.history-stack-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.message-stack-enter-from,
+.message-stack-leave-to {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.message-stack-move,
+.history-stack-move {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.title-switch-enter-from,
+.title-switch-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.chat-stage-enter-from,
+.chat-stage-leave-to {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.popover-panel-enter-from,
+.popover-panel-leave-to {
+  opacity: 0;
+  transform: translateY(12px) scale(0.985);
+}
+
+@keyframes pending-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.04), 0 12px 26px rgba(31, 78, 121, 0.06);
+  }
+
+  50% {
+    box-shadow: 0 0 0 1px rgba(31, 78, 121, 0.08), 0 16px 32px rgba(31, 78, 121, 0.1);
+  }
 }
 
 @media (max-width: 1200px) {
