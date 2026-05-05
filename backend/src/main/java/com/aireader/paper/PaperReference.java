@@ -7,7 +7,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
@@ -26,8 +25,7 @@ public class PaperReference {
     @JoinColumn(name = "paper_id", nullable = false)
     private Paper paper;
 
-    @Lob
-    @Column(name = "raw_reference", nullable = false)
+    @Column(name = "raw_reference", nullable = false, columnDefinition = "TEXT")
     private String rawReference;
 
     @Column(name = "ref_title", length = 500)

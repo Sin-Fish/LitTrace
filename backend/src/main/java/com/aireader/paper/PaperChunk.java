@@ -7,7 +7,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
@@ -32,8 +31,7 @@ public class PaperChunk {
     @Column(name = "page_no")
     private Integer pageNo;
 
-    @Lob
-    @Column(name = "chunk_text", nullable = false)
+    @Column(name = "chunk_text", nullable = false, columnDefinition = "TEXT")
     private String chunkText;
 
     @Column(name = "embedding_id", length = 120)

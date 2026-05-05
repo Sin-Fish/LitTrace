@@ -9,7 +9,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import org.springframework.util.StringUtils;
@@ -47,28 +46,22 @@ public class Paper {
     @Column(length = 255)
     private String venue;
 
-    @Lob
-    @Column(name = "abstract_text")
+    @Column(name = "abstract_text", columnDefinition = "TEXT")
     private String abstractText;
 
-    @Lob
-    @Column(name = "ai_summary")
+    @Column(name = "ai_summary", columnDefinition = "TEXT")
     private String aiSummary;
 
-    @Lob
-    @Column(name = "summary_problem")
+    @Column(name = "summary_problem", columnDefinition = "TEXT")
     private String summaryProblem;
 
-    @Lob
-    @Column(name = "summary_method")
+    @Column(name = "summary_method", columnDefinition = "TEXT")
     private String summaryMethod;
 
-    @Lob
-    @Column(name = "summary_conclusion")
+    @Column(name = "summary_conclusion", columnDefinition = "TEXT")
     private String summaryConclusion;
 
-    @Lob
-    @Column(name = "summary_value")
+    @Column(name = "summary_value", columnDefinition = "TEXT")
     private String summaryValue;
 
     @Column(length = 500)
