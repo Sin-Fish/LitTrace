@@ -1,63 +1,74 @@
 package com.littrace.paper.service;
 
-import com.littrace.core.api.PageResponse;
-import com.littrace.core.config.StorageProperties;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.littrace.core.exception.BusinessException;
-import com.littrace.core.util.BigramSimilarityCalculator;
-import com.littrace.core.util.TextNormalizer;
 import com.littrace.paper.client.AiPaperClient;
-import com.littrace.paper.domain.*;
-import com.littrace.paper.dto.*;
-import com.littrace.paper.mapper.PaperMapper;
-import com.littrace.paper.repository.*;
-import com.littrace.paper.worker.PaperParsingWorker;
+import com.littrace.paper.domain.Paper;
+import com.littrace.paper.domain.PaperChunk;
+import com.littrace.paper.domain.PaperRelation;
+import com.littrace.paper.domain.QaEvidence;
+import com.littrace.paper.domain.QaScope;
+import com.littrace.paper.domain.QaSession;
+import com.littrace.paper.dto.QaRequest;
+import com.littrace.paper.dto.QaResponse;
+import com.littrace.paper.dto.QaSessionDetailResponse;
+import com.littrace.paper.dto.QaSessionMessagePayload;
+import com.littrace.paper.dto.QaSessionSaveRequest;
+import com.littrace.paper.dto.QaSessionSummaryResponse;
+import com.littrace.paper.repository.PaperChunkRepository;
+import com.littrace.paper.repository.PaperRelationRepository;
+import com.littrace.paper.repository.PaperRepository;
+import com.littrace.paper.repository.QaSessionRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * 鐠佺儤鏋冮梻顔剧摕閺堝秴濮熼妴?
- */
 @Service
 public class PaperQaService {
+
+    private static final TypeReference<List<QaSessionMessagePayload>> MESSAGE_LIST_TYPE = new TypeReference<>() {
+    };
 
     private final PaperRepository paperRepository;
     private final PaperChunkRepository paperChunkRepository;
     private final PaperRelationRepository paperRelationRepository;
     private final QaSessionRepository qaSessionRepository;
     private final AiPaperClient aiPaperClient;
+    private final ObjectMapper objectMapper;
 
     public PaperQaService(
             PaperRepository paperRepository,
             PaperChunkRepository paperChunkRepository,
             PaperRelationRepository paperRelationRepository,
             QaSessionRepository qaSessionRepository,
-            AiPaperClient aiPaperClient
+            AiPaperClient aiPaperClient,
+            ObjectMapper objectMapper
     ) {
         this.paperRepository = paperRepository;
         this.paperChunkRepository = paperChunkRepository;
         this.paperRelationRepository = paperRelationRepository;
         this.qaSessionRepository = qaSessionRepository;
         this.aiPaperClient = aiPaperClient;
+        this.objectMapper = objectMapper;
     }
 
-    /**
-     * 閸╄桨绨幐鍥х暰閼煎啫娲块幍褑顢戠拠浣瑰祦妞瑰崬濮╅梻顔剧摕閿涘苯鑻熺亸鍡曠窗鐠囨繆鎯ゆ惔鎾扁偓?
-     *
-     * @param request 闂傤喚鐡熺拠閿嬬湴
-     * @return 闂傤喚鐡熼崫宥呯安
-     */
     @Transactional
     public QaResponse ask(QaRequest request) {
-        QaScope scope = request.scope() == null ? QaScope.CURRENT_PAPER : request.scope();
-        Paper centerPaper = request.paperId() == null ? null : loadPaper(request.paperId());
+        QaSession existingSession = request.sessionId() == null ? null : loadSessionForUpdate(request.sessionId());
+        QaScope scope = resolveScope(request, existingSession);
+        Paper centerPaper = resolvePaperForRequest(request, existingSession);
         List<Long> scopePaperIds = resolveScopePaperIds(centerPaper, scope);
         if (scopePaperIds.isEmpty()) {
             throw new BusinessException("当前问答范围下没有可用于检索的论文内容");
@@ -85,11 +96,60 @@ public class PaperQaService {
 
         AiPaperClient.RagQueryResponse ragResponse = aiPaperClient.askQuestion(request.question(), scope, ragChunks);
 
-        QaSession session = QaSession.create(null, centerPaper, request.question(), scope);
-        session.complete(ragResponse.answer());
+        QaSession session = existingSession == null
+                ? QaSession.create(null, centerPaper, request.question(), scope)
+                : existingSession;
+
+        String assistantMessageId = generateMessageId("assistant");
+        List<QaSessionMessagePayload.Evidence> answerEvidences = ragResponse.evidences().stream()
+                .map(evidence -> new QaSessionMessagePayload.Evidence(
+                        evidence.paperId(),
+                        evidence.paperTitle(),
+                        evidence.sectionTitle(),
+                        evidence.pageNo(),
+                        evidence.excerpt(),
+                        evidence.score()
+                ))
+                .toList();
+
+        List<QaSessionMessagePayload> messages = new ArrayList<>(readMessages(session));
+        messages.add(new QaSessionMessagePayload(
+                generateMessageId("user"),
+                "user",
+                request.question(),
+                nowString(),
+                scope,
+                List.of()
+        ));
+        messages.add(new QaSessionMessagePayload(
+                assistantMessageId,
+                "assistant",
+                ragResponse.answer(),
+                nowString(),
+                scope,
+                answerEvidences
+        ));
+
+        String title = StringUtils.hasText(session.getTitle()) ? session.getTitle() : buildTitle(request.question());
+        String summary = buildSessionSummary(title, messages);
+        session.syncWorkbenchState(
+                title,
+                summary,
+                scope,
+                centerPaper,
+                false,
+                session.isShowEvidence(),
+                session.isShowSources(),
+                session.isShowPageNumbers(),
+                writeMessages(messages),
+                request.question(),
+                ragResponse.answer()
+        );
+
         ragResponse.evidences().forEach(evidence -> session.addEvidence(QaEvidence.create(
                 matchChunk(chunks, evidence),
                 paperMap.get(evidence.paperId()),
+                assistantMessageId,
                 buildRelationPath(centerPaper, scope, evidence.paperId()),
                 evidence.score(),
                 evidence.excerpt()
@@ -97,54 +157,300 @@ public class PaperQaService {
         qaSessionRepository.save(session);
 
         return new QaResponse(
+                session.getId(),
                 ragResponse.answer(),
                 scope,
-                ragResponse.evidences().stream()
+                answerEvidences.stream()
                         .map(evidence -> new QaResponse.Evidence(
                                 evidence.paperId(),
                                 evidence.paperTitle(),
                                 evidence.sectionTitle(),
                                 evidence.pageNo(),
                                 evidence.excerpt(),
-                                evidence.score()
+                                evidence.score() == null ? 0 : evidence.score()
                         ))
                         .toList()
         );
     }
 
-    /**
-     * 閸掓鍤梻顔剧摕娴兼俺鐦介崢鍡楀蕉閵?
-     *
-     * @param paperId 閸欘垶鈧娈戠拋鐑樻瀮娑撳鏁?     * @return 娴兼俺鐦介崚妤勩€?     */
     @Transactional(readOnly = true)
     public List<QaSessionSummaryResponse> listSessions(Long paperId) {
         List<QaSession> sessions = paperId == null
                 ? qaSessionRepository.findAllByOrderByUpdatedAtDesc()
                 : qaSessionRepository.findAllByPaperIdOrderByUpdatedAtDesc(paperId);
         return sessions.stream()
-                .map(PaperMapper::toQaSessionSummary)
+                .map(session -> toSessionSummary(session, readMessages(session)))
                 .toList();
     }
 
-    /**
-     * 閼惧嘲褰囬崡鏇氶嚋娴兼俺鐦界拠锔藉剰閵?
-     *
-     * @param sessionId 娴兼俺鐦芥稉濠氭暛
-     * @return 娴兼俺鐦界拠锔藉剰
-     */
     @Transactional(readOnly = true)
     public QaSessionDetailResponse getSession(Long sessionId) {
         QaSession session = qaSessionRepository.findWithEvidencesById(sessionId)
                 .orElseThrow(() -> new BusinessException("未找到对应问答会话: " + sessionId));
-        return PaperMapper.toQaSessionDetail(session);
+        List<QaSessionMessagePayload> messages = readMessages(session);
+        return toSessionDetail(session, messages);
     }
 
-    /**
-     * 鐟欙絾鐎介梻顔剧摕濡偓缁便垼瀵栭崶鏉戭嚠鎼存梻娈戠拋鐑樻瀮闂嗗棗鎮庨妴?
-     *
-     * @param centerPaper 娑擃厼绺剧拋鐑樻瀮
-     * @param scope 闂傤喚鐡熼懠鍐ㄦ纯
-     * @return 鐠佺儤鏋冩稉濠氭暛閸掓銆?     */
+    @Transactional
+    public QaSessionDetailResponse saveSession(QaSessionSaveRequest request) {
+        QaSession session = request.id() == null
+                ? QaSession.create(null, resolvePaper(request.paperId()), seedQuestion(request), resolveSnapshotScope(request))
+                : loadSessionForUpdate(request.id());
+
+        Paper paper = resolvePaper(request.paperId());
+        List<QaSessionMessagePayload> messages = request.messages() == null ? List.of() : request.messages();
+        String latestQuestion = latestQuestion(messages);
+        String latestAnswer = latestAnswer(messages);
+        String title = StringUtils.hasText(request.title())
+                ? request.title()
+                : buildTitle(StringUtils.hasText(latestQuestion) ? latestQuestion : seedQuestion(request));
+        String summary = StringUtils.hasText(request.summary())
+                ? request.summary()
+                : buildSessionSummary(title, messages);
+
+        session.syncWorkbenchState(
+                title,
+                summary,
+                resolveSnapshotScope(request),
+                paper,
+                request.archived(),
+                request.showEvidence(),
+                request.showSources(),
+                request.showPageNumbers(),
+                writeMessages(messages),
+                latestQuestion,
+                latestAnswer
+        );
+        qaSessionRepository.save(session);
+        return toSessionDetail(session, messages);
+    }
+
+    @Transactional
+    public void deleteSession(Long sessionId) {
+        if (!qaSessionRepository.existsById(sessionId)) {
+            throw new BusinessException("未找到对应问答会话: " + sessionId);
+        }
+        qaSessionRepository.deleteById(sessionId);
+    }
+
+    private QaScope resolveScope(QaRequest request, QaSession existingSession) {
+        if (request.scope() != null) {
+            return request.scope();
+        }
+        if (existingSession != null && existingSession.getScope() != null) {
+            return existingSession.getScope();
+        }
+        return QaScope.CURRENT_PAPER;
+    }
+
+    private QaScope resolveSnapshotScope(QaSessionSaveRequest request) {
+        return request.scope() == null ? QaScope.CURRENT_PAPER : request.scope();
+    }
+
+    private Paper resolvePaperForRequest(QaRequest request, QaSession existingSession) {
+        if (request.paperId() != null) {
+            return loadPaper(request.paperId());
+        }
+        if (existingSession != null) {
+            return existingSession.getPaper();
+        }
+        return null;
+    }
+
+    private Paper resolvePaper(Long paperId) {
+        return paperId == null ? null : loadPaper(paperId);
+    }
+
+    private String seedQuestion(QaSessionSaveRequest request) {
+        String latestQuestion = latestQuestion(request.messages() == null ? List.of() : request.messages());
+        if (StringUtils.hasText(latestQuestion)) {
+            return latestQuestion;
+        }
+        if (StringUtils.hasText(request.title())) {
+            return request.title();
+        }
+        return "新建会话";
+    }
+
+    private String latestQuestion(List<QaSessionMessagePayload> messages) {
+        return messages.stream()
+                .filter(message -> "user".equalsIgnoreCase(message.role()))
+                .reduce((first, second) -> second)
+                .map(QaSessionMessagePayload::content)
+                .orElse(null);
+    }
+
+    private String latestAnswer(List<QaSessionMessagePayload> messages) {
+        return messages.stream()
+                .filter(message -> "assistant".equalsIgnoreCase(message.role()))
+                .reduce((first, second) -> second)
+                .map(QaSessionMessagePayload::content)
+                .orElse(null);
+    }
+
+    private List<QaSessionMessagePayload> readMessages(QaSession session) {
+        if (StringUtils.hasText(session.getMessagesJson())) {
+            try {
+                List<QaSessionMessagePayload> parsed = objectMapper.readValue(session.getMessagesJson(), MESSAGE_LIST_TYPE);
+                return parsed == null ? List.of() : parsed;
+            } catch (JsonProcessingException exception) {
+                throw new BusinessException("问答会话消息解析失败");
+            }
+        }
+
+        List<QaSessionMessagePayload.Evidence> latestEvidences = session.getEvidences().stream()
+                .map(this::toMessageEvidence)
+                .toList();
+
+        List<QaSessionMessagePayload> fallback = new ArrayList<>();
+        if (StringUtils.hasText(session.getQuestion())) {
+            fallback.add(new QaSessionMessagePayload(
+                    generateMessageId("user"),
+                    "user",
+                    session.getQuestion(),
+                    session.getCreatedAt() == null ? nowString() : session.getCreatedAt().toString(),
+                    session.getScope(),
+                    List.of()
+            ));
+        }
+        if (StringUtils.hasText(session.getAnswer())) {
+            fallback.add(new QaSessionMessagePayload(
+                    generateMessageId("assistant"),
+                    "assistant",
+                    session.getAnswer(),
+                    session.getUpdatedAt() == null ? nowString() : session.getUpdatedAt().toString(),
+                    session.getScope(),
+                    latestEvidences
+            ));
+        }
+        return fallback;
+    }
+
+    private String writeMessages(List<QaSessionMessagePayload> messages) {
+        try {
+            return objectMapper.writeValueAsString(messages);
+        } catch (JsonProcessingException exception) {
+            throw new BusinessException("问答会话消息序列化失败");
+        }
+    }
+
+    private QaSessionSummaryResponse toSessionSummary(QaSession session, List<QaSessionMessagePayload> messages) {
+        Paper paper = session.getPaper();
+        return new QaSessionSummaryResponse(
+                session.getId(),
+                paper == null ? null : paper.getId(),
+                paper == null ? null : paper.getTitle(),
+                StringUtils.hasText(session.getTitle()) ? session.getTitle() : buildTitle(session.getQuestion()),
+                session.getQuestion(),
+                session.getScope(),
+                session.getSummary(),
+                session.isArchived(),
+                messages.size(),
+                session.getCreatedAt(),
+                session.getUpdatedAt()
+        );
+    }
+
+    private QaSessionDetailResponse toSessionDetail(QaSession session, List<QaSessionMessagePayload> messages) {
+        Paper paper = session.getPaper();
+        List<QaSessionDetailResponse.Evidence> latestEvidences = latestAssistantMessage(messages)
+                .map(QaSessionMessagePayload::evidences)
+                .orElse(List.of())
+                .stream()
+                .map(evidence -> new QaSessionDetailResponse.Evidence(
+                        null,
+                        evidence.paperId(),
+                        evidence.paperTitle(),
+                        null,
+                        evidence.sectionTitle(),
+                        evidence.pageNo(),
+                        null,
+                        evidence.excerpt(),
+                        evidence.score()
+                ))
+                .toList();
+
+        return new QaSessionDetailResponse(
+                session.getId(),
+                paper == null ? null : paper.getId(),
+                paper == null ? null : paper.getTitle(),
+                StringUtils.hasText(session.getTitle()) ? session.getTitle() : buildTitle(session.getQuestion()),
+                session.getSummary(),
+                session.getQuestion(),
+                session.getAnswer(),
+                session.getScope(),
+                session.isArchived(),
+                session.isShowEvidence(),
+                session.isShowSources(),
+                session.isShowPageNumbers(),
+                session.getCreatedAt(),
+                session.getUpdatedAt(),
+                messages,
+                latestEvidences.isEmpty()
+                        ? session.getEvidences().stream().map(this::toDetailEvidence).toList()
+                        : latestEvidences
+        );
+    }
+
+    private java.util.Optional<QaSessionMessagePayload> latestAssistantMessage(List<QaSessionMessagePayload> messages) {
+        return messages.stream()
+                .filter(message -> "assistant".equalsIgnoreCase(message.role()))
+                .reduce((first, second) -> second);
+    }
+
+    private QaSessionDetailResponse.Evidence toDetailEvidence(QaEvidence evidence) {
+        Paper paper = evidence.getPaper();
+        PaperChunk chunk = evidence.getChunk();
+        return new QaSessionDetailResponse.Evidence(
+                evidence.getId(),
+                paper == null ? null : paper.getId(),
+                paper == null ? null : paper.getTitle(),
+                chunk == null ? null : chunk.getId(),
+                chunk == null ? null : chunk.getSectionTitle(),
+                chunk == null ? null : chunk.getPageNo(),
+                evidence.getRelationPath(),
+                evidence.getQuoteText(),
+                evidence.getScore()
+        );
+    }
+
+    private QaSessionMessagePayload.Evidence toMessageEvidence(QaEvidence evidence) {
+        Paper paper = evidence.getPaper();
+        PaperChunk chunk = evidence.getChunk();
+        return new QaSessionMessagePayload.Evidence(
+                paper == null ? null : paper.getId(),
+                paper == null ? null : paper.getTitle(),
+                chunk == null ? null : chunk.getSectionTitle(),
+                chunk == null ? null : chunk.getPageNo(),
+                evidence.getQuoteText(),
+                evidence.getScore()
+        );
+    }
+
+    private String buildTitle(String question) {
+        if (!StringUtils.hasText(question)) {
+            return "新建会话";
+        }
+        return question.length() > 34 ? question.substring(0, 34) + "..." : question;
+    }
+
+    private String buildSessionSummary(String title, List<QaSessionMessagePayload> messages) {
+        String latestAnswer = latestAnswer(messages);
+        if (!StringUtils.hasText(latestAnswer)) {
+            return title;
+        }
+        String conciseAnswer = latestAnswer.replaceAll("\\s+", " ").trim();
+        return conciseAnswer.length() > 120 ? conciseAnswer.substring(0, 120) + "..." : conciseAnswer;
+    }
+
+    private String nowString() {
+        return LocalDateTime.now().toString();
+    }
+
+    private String generateMessageId(String role) {
+        return role + "-" + UUID.randomUUID();
+    }
+
     private List<Long> resolveScopePaperIds(Paper centerPaper, QaScope scope) {
         return switch (scope) {
             case CURRENT_PAPER -> List.of(requirePaper(centerPaper).getId());
@@ -163,11 +469,6 @@ public class PaperQaService {
         };
     }
 
-    /**
-     * 閺嶏繝鐛欑拠閿嬬湴閺勵垰鎯侀崠鍛儓娑擃厼绺剧拋鐑樻瀮閵?
-     *
-     * @param paper 鐠佺儤鏋冪€圭偘缍?     * @return 瀹稿弶鐗庢宀冾啈閺?
-     */
     private Paper requirePaper(Paper paper) {
         if (paper == null) {
             throw new BusinessException("当前范围下没有找到可作为证据的论文分块");
@@ -178,6 +479,11 @@ public class PaperQaService {
     private Paper loadPaper(Long paperId) {
         return paperRepository.findById(paperId)
                 .orElseThrow(() -> new BusinessException("未找到对应论文: " + paperId));
+    }
+
+    private QaSession loadSessionForUpdate(Long sessionId) {
+        return qaSessionRepository.findWithEvidencesById(sessionId)
+                .orElseThrow(() -> new BusinessException("未找到对应问答会话: " + sessionId));
     }
 
     private PaperChunk matchChunk(List<PaperChunk> chunks, AiPaperClient.RagEvidence evidence) {
@@ -207,4 +513,3 @@ public class PaperQaService {
         return centerPaper.getId() + "->" + evidencePaperId;
     }
 }
-

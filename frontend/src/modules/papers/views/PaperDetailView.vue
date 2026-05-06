@@ -90,8 +90,8 @@
         <PaperGraphPanel :graph="graph" />
       </section>
 
-      <section v-else-if="activeTab === 'qa'" class="panel pad">
-        <PaperQaPanel :paper="paper" :answer="qaResult" :loading="loading.qa" @submit="handleAskQuestion" />
+      <section v-else-if="activeTab === 'qa'">
+        <PaperDetailWorkbenchPanel :paper="paper" :graph="graph" @transfer="handleTransferToWorkbench" />
       </section>
 
       <section v-else class="panel">
@@ -183,10 +183,11 @@ import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
-import { askQuestion, getPaperDetail, getPaperGraph, updatePaper } from '@/modules/papers/api/papers'
+import { getPaperDetail, getPaperGraph, updatePaper } from '@/modules/papers/api/papers'
+import PaperDetailWorkbenchPanel from '@/modules/papers/components/PaperDetailWorkbenchPanel.vue'
 import PaperGraphPanel from '@/modules/papers/components/PaperGraphPanel.vue'
-import PaperQaPanel from '@/modules/papers/components/PaperQaPanel.vue'
 import { getParseStatusMeta } from '@/modules/papers/utils/papers'
+import { writeWorkbenchHandoff } from '@/modules/workbench/utils/workbenchHandoff.js'
 
 const props = defineProps({
   paperId: {
@@ -206,13 +207,11 @@ const tabs = [
 
 const paper = ref(null)
 const graph = ref(null)
-const qaResult = ref(null)
 const activeTab = ref('overview')
 const editDialogVisible = ref(false)
 
 const loading = reactive({
   detail: false,
-  qa: false,
   save: false,
 })
 
@@ -221,7 +220,6 @@ const formState = reactive(createFormState())
 watch(
   () => props.paperId,
   async () => {
-    qaResult.value = null
     activeTab.value = 'overview'
     await refreshPage()
   },
@@ -261,6 +259,21 @@ function goWorkbench() {
   router.push({ name: 'workbench', query: { paperId: props.paperId } })
 }
 
+function handleTransferToWorkbench(payload) {
+  writeWorkbenchHandoff({
+    ...payload,
+    transferredAt: new Date().toISOString(),
+  })
+
+  router.push({
+    name: 'workbench',
+    query: {
+      paperId: String(payload.paperId || props.paperId),
+      handoff: String(Date.now()),
+    },
+  })
+}
+
 function openEditDialog() {
   editDialogVisible.value = true
 }
@@ -289,19 +302,6 @@ async function handleSavePaper() {
     ElMessage.success('资料信息已更新')
   } finally {
     loading.save = false
-  }
-}
-
-async function handleAskQuestion(payload) {
-  loading.qa = true
-  try {
-    qaResult.value = await askQuestion({
-      paperId: Number(props.paperId),
-      scope: payload.scope,
-      question: payload.question,
-    })
-  } finally {
-    loading.qa = false
   }
 }
 

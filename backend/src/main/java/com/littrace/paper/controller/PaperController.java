@@ -13,6 +13,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -135,6 +136,11 @@ public class PaperController {
         return ApiResponse.success(paperQaService.listSessions(paperId));
     }
 
+    @PostMapping("/qa/sessions")
+    public ApiResponse<QaSessionDetailResponse> saveQaSession(@RequestBody QaSessionSaveRequest request) {
+        return ApiResponse.success("问答会话已保存", paperQaService.saveSession(request));
+    }
+
     /**
      * 閼惧嘲褰囬崡鏇氶嚋闂傤喚鐡熸导姘崇樈鐠囷附鍎忛妴?
      *
@@ -144,6 +150,12 @@ public class PaperController {
     @GetMapping("/qa/sessions/{sessionId}")
     public ApiResponse<QaSessionDetailResponse> getQaSession(@PathVariable Long sessionId) {
         return ApiResponse.success(paperQaService.getSession(sessionId));
+    }
+
+    @DeleteMapping("/qa/sessions/{sessionId}")
+    public ApiResponse<Void> deleteQaSession(@PathVariable Long sessionId) {
+        paperQaService.deleteSession(sessionId);
+        return ApiResponse.success("问答会话已删除", null);
     }
 }
 

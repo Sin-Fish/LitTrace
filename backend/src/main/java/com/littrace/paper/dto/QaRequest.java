@@ -1,14 +1,13 @@
 package com.littrace.paper.dto;
 
-import com.littrace.paper.domain.*;
+import com.littrace.paper.domain.QaScope;
 
 import jakarta.validation.constraints.NotBlank;
 
-/**
- * 闂瓟璇锋眰銆? *
- * @param paperId 璁烘枃涓婚敭
- * @param scope 妫€绱㈣寖鍥? * @param question 鐢ㄦ埛闂
- */
-public record QaRequest(Long paperId, QaScope scope, @NotBlank String question) {
+public record QaRequest(
+        Long sessionId,
+        Long paperId,
+        QaScope scope,
+        @NotBlank String question
+) {
 }
-

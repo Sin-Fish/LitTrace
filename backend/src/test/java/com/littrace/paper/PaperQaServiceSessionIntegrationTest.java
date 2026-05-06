@@ -85,7 +85,12 @@ class PaperQaServiceSessionIntegrationTest {
                         ))
                 ));
 
-        QaResponse response = paperQaService.ask(new QaRequest(savedPaper.getId(), QaScope.CURRENT_PAPER, "What does the paper study?"));
+        QaResponse response = paperQaService.ask(new QaRequest(
+                null,
+                savedPaper.getId(),
+                QaScope.CURRENT_PAPER,
+                "What does the paper study?"
+        ));
 
         assertThat(response.answer()).isEqualTo("It studies evidence-grounded reading assistants.");
         List<QaSessionSummaryResponse> sessions = paperQaService.listSessions(savedPaper.getId());

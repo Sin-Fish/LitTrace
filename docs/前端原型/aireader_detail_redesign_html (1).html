@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LitTrace 对话式问答页</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #172033;
+      --muted: #667085;
+      --weak: #98a2b3;
+      --line: #e5e9ef;
+      --line-soft: #eef2f6;
+      --primary: #234b6f;
+      --primary-2: #2f628f;
+      --primary-soft: #eaf3fb;
+      --green: #16875a;
+      --green-soft: #e9f7f0;
+      --amber: #a76513;
+      --amber-soft: #fff4dc;
+      --radius: 16px;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+      --shadow-soft: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --sidebar: 232px;
+      --right: 318px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+      font-size: 14px;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { border: 0; cursor: pointer; }
+
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: var(--sidebar) minmax(0, 1fr);
+    }
+
+    .sidebar {
+      background: #ffffff;
+      border-right: 1px solid var(--line);
+      padding: 18px 14px;
+      overflow: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 6px 18px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: #17344f;
+      color: #fff;
+      font-weight: 850;
+      letter-spacing: -0.04em;
+    }
+
+    .brand strong { display: block; font-size: 16px; }
+    .brand span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+    .nav-title {
+      padding: 12px 10px 6px;
+      color: var(--weak);
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+    }
+
+    .nav-item {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 10px;
+      margin: 2px 0;
+      color: #475467;
+      border-radius: 11px;
+    }
+
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 800;
+    }
+
+    .main {
+      min-width: 0;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 64px minmax(0, 1fr);
+    }
+
+    .topbar {
+      background: rgba(255, 255, 255, 0.92);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 22px;
+      backdrop-filter: blur(10px);
+      z-index: 4;
+    }
+
+    .paper-top {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .paper-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-weight: 850;
+    }
+
+    .paper-top-title {
+      min-width: 0;
+    }
+
+    .paper-top-title strong {
+      display: block;
+      max-width: 760px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 15px;
+    }
+
+    .paper-top-title span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+    }
+
+    .btn {
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 14px;
+      border-radius: 11px;
+      font-weight: 800;
+      color: #344054;
+      background: #fff;
+      border: 1px solid var(--line);
+    }
+
+    .btn-primary {
+      color: #fff;
+      background: var(--primary);
+      border-color: var(--primary);
+      box-shadow: 0 8px 18px rgba(35, 75, 111, 0.16);
+    }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #d9e8f5;
+    }
+
+    .stage {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--right);
+    }
+
+    .chat-area {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 46px minmax(0, 1fr) auto;
+      border-right: 1px solid var(--line);
+    }
+
+    .tabs {
+      display: flex;
+      align-items: end;
+      gap: 24px;
+      padding: 0 26px;
+      background: #fff;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .tab {
+      height: 46px;
+      color: var(--muted);
+      background: transparent;
+      font-weight: 800;
+      position: relative;
+    }
+
+    .tab.active { color: var(--primary); }
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      border-radius: 999px;
+      background: var(--primary);
+    }
+
+    .messages {
+      min-height: 0;
+      overflow: auto;
+      padding: 24px 26px 20px;
+      background:
+        radial-gradient(circle at top left, rgba(234, 243, 251, 0.55), transparent 320px),
+        var(--bg);
+    }
+
+    .conversation {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    .intro {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .intro-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    .intro-title strong {
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--green);
+      background: var(--green-soft);
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .intro p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 13px;
+    }
+
+    .quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .quick {
+      background: #fff;
+      border: 1px solid var(--line);
+      color: #344054;
+      border-radius: 999px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .message {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .message.user {
+      grid-template-columns: minmax(0, 1fr) 36px;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 850;
+      font-size: 12px;
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .message.user .avatar {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      grid-column: 2;
+    }
+
+    .bubble {
+      width: fit-content;
+      max-width: min(720px, 100%);
+      padding: 13px 15px;
+      border-radius: 17px;
+      line-height: 1.72;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .message.assistant .bubble {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-top-left-radius: 7px;
+    }
+
+    .message.user .bubble {
+      justify-self: end;
+      background: var(--primary);
+      color: #fff;
+      border-top-right-radius: 7px;
+    }
+
+    .message.user .bubble-wrap {
+      grid-column: 1;
+      justify-self: end;
+    }
+
+    .bubble-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .message.user .bubble-meta {
+      justify-content: flex-end;
+      color: rgba(255, 255, 255, 0.76);
+    }
+
+    .cite {
+      display: inline-flex;
+      min-width: 21px;
+      height: 21px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      font-size: 12px;
+      font-weight: 850;
+      margin: 0 2px;
+      vertical-align: 0.05em;
+    }
+
+    .sources {
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    .sources summary {
+      cursor: pointer;
+      color: var(--primary);
+      font-weight: 850;
+      font-size: 13px;
+    }
+
+    .source-card {
+      margin-top: 9px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line-soft);
+      border-radius: 12px;
+      padding: 10px 11px;
+    }
+
+    .source-meta {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+
+    .source-quote {
+      color: #475467;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .composer-wrap {
+      background: linear-gradient(to top, #ffffff 72%, rgba(255, 255, 255, 0));
+      padding: 14px 26px 18px;
+    }
+
+    .composer-inner {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    .composer {
+      background: #fff;
+      border: 1px solid #d8dee8;
+      border-radius: 20px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.10);
+      overflow: hidden;
+    }
+
+    .composer-tools {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px 0;
+    }
+
+    .scope {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #f3f6f9;
+      border: 1px solid var(--line-soft);
+    }
+
+    .scope button {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .scope button.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .composer-hint {
+      color: var(--weak);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .composer-join {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 10px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid #d9e8f5;
+      font-weight: 850;
+      white-space: nowrap;
+    }
+
+    textarea {
+      width: 100%;
+      height: 78px;
+      max-height: 170px;
+      border: 0;
+      outline: 0;
+      resize: vertical;
+      padding: 11px 14px;
+      color: var(--text);
+      line-height: 1.62;
+      background: transparent;
+    }
+
+    textarea::placeholder { color: #9aa4b2; }
+
+    .composer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      padding: 0 12px 12px;
+    }
+
+    .mini-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .send {
+      min-width: 76px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 12px;
+      color: #fff;
+      background: var(--primary);
+      font-size: 14px;
+      font-weight: 850;
+      box-shadow: 0 8px 18px rgba(35, 75, 111, 0.16);
+    }
+
+    .send:hover {
+      background: var(--primary-2);
+    }
+
+
+    .rightbar {
+      min-height: 0;
+      overflow: hidden;
+      background: #fff;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .side-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: #fff;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 12px;
+    }
+
+    .history-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .side-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 10px;
+      font-size: 15px;
+      font-weight: 850;
+    }
+
+    .paper-mini-title {
+      font-weight: 850;
+      line-height: 1.45;
+      margin-bottom: 8px;
+    }
+
+    .paper-mini-meta {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+      margin-bottom: 10px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stat {
+      background: var(--surface-soft);
+      border: 1px solid var(--line-soft);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .stat b {
+      display: block;
+      font-size: 17px;
+      color: var(--text);
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 4px;
+      align-content: start;
+    }
+
+    .history-card .history-list {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .history-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .history-list::-webkit-scrollbar-thumb {
+      background: #d7dde5;
+      border-radius: 999px;
+    }
+
+    .history-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .history-item {
+      padding: 10px 11px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line-soft);
+      border-radius: 12px;
+    }
+
+    .history-q {
+      font-weight: 800;
+      line-height: 1.45;
+      font-size: 13px;
+    }
+
+    .history-meta {
+      margin-top: 5px;
+      color: var(--weak);
+      font-size: 12px;
+    }
+
+    .relation-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .relation {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line-soft);
+      border-radius: 12px;
+      padding: 9px 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .relation b { color: var(--primary); }
+
+    @media (max-width: 1180px) {
+      :root { --sidebar: 76px; --right: 292px; }
+      .brand div:not(.logo), .nav-title, .nav-item span:last-child { display: none; }
+      .nav-item { justify-content: center; }
+      .top-actions .btn:nth-child(2) { display: none; }
+    }
+
+    @media (max-width: 920px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .stage { grid-template-columns: 1fr; }
+      .rightbar { display: none; }
+      .chat-area { border-right: 0; }
+    }
+
+    @media (max-width: 640px) {
+      .topbar { padding: 0 12px; }
+      .paper-top-title strong { max-width: 52vw; }
+      .tabs { padding: 0 14px; gap: 16px; overflow-x: auto; }
+      .messages { padding: 18px 14px 16px; }
+      .composer-wrap { padding: 12px 14px 14px; }
+      .message, .message.user { grid-template-columns: 1fr; }
+      .avatar { display: none; }
+      .bubble { max-width: 100%; }
+      .message.user .bubble-wrap { grid-column: auto; }
+      .composer-tools, .composer-footer { align-items: stretch; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">LT</div>
+        <div>
+          <strong>文脉</strong>
+          <span>LitTrace</span>
+        </div>
+      </div>
+
+      <div class="nav-title">主菜单</div>
+      <div class="nav-item"><span>⌂</span><span>首页</span></div>
+      <div class="nav-item"><span>▤</span><span>工作台</span></div>
+      <div class="nav-item active"><span>◫</span><span>资料库</span></div>
+      <div class="nav-item"><span>◷</span><span>处理队列</span></div>
+      <div class="nav-item"><span>⛓</span><span>推荐发现</span></div>
+
+      <div class="nav-title">主题入口</div>
+      <div class="nav-item"><span>#</span><span>RAG</span></div>
+      <div class="nav-item"><span>#</span><span>知识追踪</span></div>
+      <div class="nav-item"><span>#</span><span>引用图谱</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="paper-top">
+          <div class="paper-mark">PDF</div>
+          <div class="paper-top-title">
+            <strong>Pattern-based Knowledge Component Extraction from Student</strong>
+            <span>作者：补充 · 2025 · 已解析完成</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-primary">查看原文</button>
+          <button class="btn">返回资料库</button>
+          <button class="btn">修正信息</button>
+        </div>
+      </header>
+
+      <section class="stage">
+        <section class="chat-area">
+          <nav class="tabs">
+            <button class="tab">概览</button>
+            <button class="tab">阅读摘要</button>
+            <button class="tab">关系图谱</button>
+            <button class="tab active">问答</button>
+            <button class="tab">参考文献</button>
+          </nav>
+
+          <div class="messages">
+            <div class="conversation" id="conversation">
+              <section class="intro">
+                <div class="intro-title">
+                  <strong>和这篇资料对话</strong>
+                  <span class="status">● 资料已入库</span>
+                </div>
+                <p>你可以像聊天一样追问当前 PDF。系统会在回答里的关键断言后插入引用编号，展开后查看对应原文片段；不会把证据片段单独堆成一个大区块。</p>
+                <div class="quick-row">
+                  <button class="quick">这篇资料的核心方法是什么？</button>
+                  <button class="quick">它解决了什么问题？</button>
+                  <button class="quick">哪些结论有原文依据？</button>
+                  <button class="quick">和相关论文有什么差异？</button>
+                </div>
+              </section>
+
+              <div class="message user">
+                <div class="bubble-wrap">
+                  <div class="bubble-meta">你 · 当前资料</div>
+                  <div class="bubble">这篇资料的核心方法是什么？</div>
+                </div>
+                <div class="avatar">你</div>
+              </div>
+
+              <div class="message assistant">
+                <div class="avatar">AI</div>
+                <div class="bubble-wrap">
+                  <div class="bubble-meta">AIReader · 引用 2 条证据</div>
+                  <div class="bubble">
+                    这篇资料的核心方法是：从学生解题过程中的重复模式中抽取候选知识组件，并将这些模式映射为可解释的学生建模单元 <span class="cite">1</span>。实验部分进一步通过与人工标注知识组件对比，说明该方法在可解释性上有一定优势 <span class="cite">2</span>。
+                    <details class="sources">
+                      <summary>查看本回答引用的 2 条原文证据</summary>
+                      <div class="source-card">
+                        <div class="source-meta">[1] Method · p.5 · 当前资料</div>
+                        <div class="source-quote">The method identifies recurring solution patterns and maps them into candidate knowledge components for student modeling.</div>
+                      </div>
+                      <div class="source-card">
+                        <div class="source-meta">[2] Experiment · p.8 · 当前资料</div>
+                        <div class="source-quote">Evaluation compares extracted knowledge components against expert-authored labels and reports improved interpretability.</div>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              </div>
+
+              <div class="message user">
+                <div class="bubble-wrap">
+                  <div class="bubble-meta">你 · 当前资料</div>
+                  <div class="bubble">它解决了什么问题？</div>
+                </div>
+                <div class="avatar">你</div>
+              </div>
+
+              <div class="message assistant">
+                <div class="avatar">AI</div>
+                <div class="bubble-wrap">
+                  <div class="bubble-meta">AIReader · 引用 3 条证据</div>
+                  <div class="bubble">
+                    它主要解决的问题是：传统知识组件构建依赖人工标注，成本较高，而且不同专家之间的划分可能不一致；论文尝试从学生行为数据中自动发现更稳定的模式化知识组件 <span class="cite">1</span><span class="cite">2</span>。不过，当前证据不足以断言该方法在所有课程或所有题型上都更优 <span class="cite">3</span>。
+                    <details class="sources">
+                      <summary>查看本回答引用的 3 条原文证据</summary>
+                      <div class="source-card">
+                        <div class="source-meta">[1] Introduction · p.2 · 当前资料</div>
+                        <div class="source-quote">Knowledge component construction often requires expert labeling and may vary across annotators.</div>
+                      </div>
+                      <div class="source-card">
+                        <div class="source-meta">[2] Method · p.5 · 当前资料</div>
+                        <div class="source-quote">Patterns are extracted from student solution traces and used as candidate components.</div>
+                      </div>
+                      <div class="source-card">
+                        <div class="source-meta">[3] Limitation · p.10 · 当前资料</div>
+                        <div class="source-quote">Further evaluation across additional domains is required.</div>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-wrap">
+            <div class="composer-inner">
+              <div class="composer">
+                <div class="composer-tools">
+                  <div class="scope">
+                    <button class="active">当前资料</button>
+                    <button>关联资料</button>
+                    <button>全库</button>
+                  </div>
+                  <button class="composer-join">加入工作台</button>
+                </div>
+                <textarea id="question" placeholder="继续追问这篇资料，例如：它和相关论文的方法差异是什么？"></textarea>
+                <div class="composer-footer">
+                  <button class="send" id="send">发送</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="rightbar">
+          <section class="side-card">
+            <h3 class="side-title">当前资料</h3>
+            <div class="paper-mini-title">Pattern-based Knowledge Component Extraction from Student</div>
+            <div class="paper-mini-meta">作者：补充<br>年份：2025<br>来源：PDF 已解析</div>
+            <div class="stat-grid">
+              <div class="stat"><b>128</b><span>文本块</span></div>
+              <div class="stat"><b>12</b><span>关系边</span></div>
+              <div class="stat"><b>34</b><span>参考文献</span></div>
+              <div class="stat"><b>92%</b><span>覆盖率</span></div>
+            </div>
+          </section>
+
+          <section class="side-card history-card">
+            <h3 class="side-title">最近问答</h3>
+            <div class="history-list">
+              <div class="history-item">
+                <div class="history-q">这篇资料的核心方法是什么？</div>
+                <div class="history-meta">当前资料 · 引用 2 条</div>
+              </div>
+              <div class="history-item">
+                <div class="history-q">它解决了什么问题？</div>
+                <div class="history-meta">当前资料 · 引用 3 条</div>
+              </div>
+              <div class="history-item">
+                <div class="history-q">哪些结论有原文依据？</div>
+                <div class="history-meta">当前资料 · 引用 4 条</div>
+              </div>
+              <div class="history-item">
+                <div class="history-q">和相关论文有什么差异？</div>
+                <div class="history-meta">关联资料 · 引用 5 条</div>
+              </div>
+              <div class="history-item">
+                <div class="history-q">实验部分主要验证了什么？</div>
+                <div class="history-meta">当前资料 · 引用 3 条</div>
+              </div>
+              <div class="history-item">
+                <div class="history-q">还有哪些值得继续追问的点？</div>
+                <div class="history-meta">当前资料 · 引用 2 条</div>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const textarea = document.getElementById('question');
+    const send = document.getElementById('send');
+    const conversation = document.getElementById('conversation');
+    document.querySelectorAll('.scope button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scope button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.quick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        textarea.value = btn.textContent.trim();
+        textarea.focus();
+      });
+    });
+
+    function addMessage(role, html, meta) {
+      const el = document.createElement('div');
+      el.className = `message ${role}`;
+      if (role === 'user') {
+        el.innerHTML = `
+          <div class="bubble-wrap">
+            <div class="bubble-meta">你 · ${meta}</div>
+            <div class="bubble"></div>
+          </div>
+          <div class="avatar">你</div>`;
+        el.querySelector('.bubble').textContent = html;
+      } else {
+        el.innerHTML = `
+          <div class="avatar">AI</div>
+          <div class="bubble-wrap">
+            <div class="bubble-meta">AIReader · ${meta}</div>
+            <div class="bubble">${html}</div>
+          </div>`;
+      }
+      conversation.appendChild(el);
+      el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+
+    send.addEventListener('click', () => {
+      const q = textarea.value.trim() || '它和相关论文的方法差异是什么？';
+      const activeScope = document.querySelector('.scope button.active')?.textContent || '当前资料';
+      addMessage('user', q, activeScope);
+      textarea.value = '';
+      addMessage('assistant', `
+        这个问题需要先看当前资料的方法描述，再结合证据判断。当前资料显示，它强调从学生解题轨迹中抽取重复模式，并把这些模式作为知识组件候选 <span class="cite">1</span>。如果切换到“关联资料”，系统可以进一步引入 SAME_METHOD 或 CITES 路径下的论文作为比较对象 <span class="cite">2</span>。
+        <details class="sources">
+          <summary>查看本回答引用的 2 条原文证据</summary>
+          <div class="source-card">
+            <div class="source-meta">[1] Method · p.5 · 当前资料</div>
+            <div class="source-quote">Patterns are extracted from student solution traces and used as candidate components.</div>
+          </div>
+          <div class="source-card">
+            <div class="source-meta">[2] Relation path · SAME_METHOD · 系统图谱</div>
+            <div class="source-quote">current paper --SAME_METHOD--> related evidence paper</div>
+          </div>
+        </details>`, '引用 2 条证据');
+    });
+  </script>
+</body>
+</html>

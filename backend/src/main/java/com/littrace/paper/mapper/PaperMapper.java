@@ -122,8 +122,12 @@ public final class PaperMapper {
                 session.getId(),
                 paper == null ? null : paper.getId(),
                 paper == null ? null : paper.getTitle(),
+                session.getTitle(),
                 session.getQuestion(),
                 session.getScope(),
+                session.getSummary(),
+                session.isArchived(),
+                0,
                 session.getCreatedAt(),
                 session.getUpdatedAt()
         );
@@ -139,11 +143,18 @@ public final class PaperMapper {
                 session.getId(),
                 paper == null ? null : paper.getId(),
                 paper == null ? null : paper.getTitle(),
+                session.getTitle(),
+                session.getSummary(),
                 session.getQuestion(),
                 session.getAnswer(),
                 session.getScope(),
+                session.isArchived(),
+                session.isShowEvidence(),
+                session.isShowSources(),
+                session.isShowPageNumbers(),
                 session.getCreatedAt(),
                 session.getUpdatedAt(),
+                List.of(),
                 session.getEvidences().stream()
                         .map(PaperMapper::toQaEvidence)
                         .toList()

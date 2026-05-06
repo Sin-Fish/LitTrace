@@ -16,6 +16,22 @@ export function askQuestion(payload) {
   return apiPost('/qa', payload)
 }
 
+export function listQaSessions(params = {}) {
+  return apiGet('/qa/sessions', { params })
+}
+
+export function getQaSession(sessionId) {
+  return apiGet(`/qa/sessions/${sessionId}`)
+}
+
+export function saveQaSession(payload) {
+  return apiPost('/qa/sessions', payload)
+}
+
+export function deleteQaSession(sessionId) {
+  return apiDelete(`/qa/sessions/${sessionId}`)
+}
+
 export function uploadPapers(files) {
   const formData = new FormData()
   files.forEach((file) => {

@@ -35,6 +35,9 @@ public class QaEvidence {
     @JoinColumn(name = "paper_id")
     private Paper paper;
 
+    @Column(name = "message_id", length = 120)
+    private String messageId;
+
     @Column(name = "relation_path", columnDefinition = "TEXT")
     private String relationPath;
 
@@ -46,16 +49,21 @@ public class QaEvidence {
     protected QaEvidence() {
     }
 
-    private QaEvidence(PaperChunk chunk, Paper paper, String relationPath, Double score, String quoteText) {
+    private QaEvidence(PaperChunk chunk, Paper paper, String messageId, String relationPath, Double score, String quoteText) {
         this.chunk = chunk;
         this.paper = paper;
+        this.messageId = messageId;
         this.relationPath = relationPath;
         this.score = score;
         this.quoteText = quoteText;
     }
 
     public static QaEvidence create(PaperChunk chunk, Paper paper, String relationPath, Double score, String quoteText) {
-        return new QaEvidence(chunk, paper, relationPath, score, quoteText);
+        return new QaEvidence(chunk, paper, null, relationPath, score, quoteText);
+    }
+
+    public static QaEvidence create(PaperChunk chunk, Paper paper, String messageId, String relationPath, Double score, String quoteText) {
+        return new QaEvidence(chunk, paper, messageId, relationPath, score, quoteText);
     }
 
     public void attachTo(QaSession session) {
@@ -76,6 +84,10 @@ public class QaEvidence {
 
     public Paper getPaper() {
         return paper;
+    }
+
+    public String getMessageId() {
+        return messageId;
     }
 
     public String getRelationPath() {

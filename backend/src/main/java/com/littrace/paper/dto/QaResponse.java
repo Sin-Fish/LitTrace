@@ -9,7 +9,7 @@ import java.util.List;
  * @param answer 鍥炵瓟鍐呭
  * @param scope 妫€绱㈣寖鍥? * @param evidences 璇佹嵁鍒楄〃
  */
-public record QaResponse(String answer, QaScope scope, List<Evidence> evidences) {
+public record QaResponse(Long sessionId, String answer, QaScope scope, List<Evidence> evidences) {
 
     /**
      * 闂瓟璇佹嵁銆?     *
