@@ -38,8 +38,8 @@
       </nav>
     </aside>
 
-    <main class="shell-main">
-      <header class="shell-header">
+    <main class="shell-main" :class="{ 'detail-route-main': isPaperDetailRoute }">
+      <header v-if="!isPaperDetailRoute" class="shell-header">
         <button class="app-btn secondary mobile-menu" type="button" @click="sidebarOpen = !sidebarOpen">
           菜单
         </button>
@@ -63,7 +63,11 @@
         </div>
       </header>
 
-      <section class="shell-content" @click="sidebarOpen = false">
+      <section
+        class="shell-content"
+        :class="{ 'detail-route-content': isPaperDetailRoute }"
+        @click="sidebarOpen = false"
+      >
         <RouterView />
       </section>
     </main>
@@ -99,6 +103,8 @@ const navItems = [
 ]
 
 const quickTopics = ['RAG', 'LLM Agent', '知识追踪', '引用图谱']
+
+const isPaperDetailRoute = computed(() => route.name === 'paper-detail')
 
 const taskSignalText = computed(() =>
   processingCount.value > 0 ? `${processingCount.value} 个任务处理中` : '当前没有处理中任务',
@@ -278,6 +284,10 @@ function goTopic(topic) {
   grid-template-rows: 58px minmax(0, 1fr);
 }
 
+.shell-main.detail-route-main {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .shell-header {
   position: sticky;
   top: 0;
@@ -352,6 +362,10 @@ function goTopic(topic) {
 .shell-content {
   min-width: 0;
   padding: 22px;
+}
+
+.shell-content.detail-route-content {
+  padding: 0;
 }
 
 .mobile-menu {

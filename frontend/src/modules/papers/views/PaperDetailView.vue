@@ -1,137 +1,154 @@
 <template>
-  <div class="page-stack">
-    <header class="page-header">
-      <div>
-        <h1>资料详情</h1>
+  <div class="detail-page">
+    <section v-if="loading.detail" class="detail-pane detail-loading">
+      <div class="detail-pane-body detail-pane-card">
+        <el-skeleton animated :rows="8" />
       </div>
-    </header>
-
-    <section v-if="loading.detail" class="panel pad">
-      <el-skeleton animated :rows="8" />
     </section>
 
     <template v-else-if="paper">
-      <section class="detail-top">
-        <div>
-          <div class="detail-title">{{ paper.title }}</div>
-          <div class="meta">
-            {{ paper.authors || '作者待补充' }}
-            <span v-if="paper.publicationYear"> · {{ paper.publicationYear }}</span>
-            <span v-if="paper.venue"> · {{ paper.venue }}</span>
-            · 来源：{{ paper.originalFileName || '用户上传 PDF' }}
-            · 解析状态：{{ getParseStatusMeta(paper.parseStatus).label }}
-          </div>
-          <div class="tags">
-            <span
-              v-for="keyword in (paper.keywords || []).slice(0, 5)"
-              :key="keyword"
-              class="tag-chip primary"
-            >
-              {{ keyword }}
-            </span>
-            <span class="tag-chip" :class="getParseStatusMeta(paper.parseStatus).className">
-              {{ getParseStatusMeta(paper.parseStatus).label }}
+      <header class="detail-topbar">
+        <div class="paper-top">
+          <div class="paper-mark">PDF</div>
+          <div class="paper-top-title">
+            <strong>{{ paper.title }}</strong>
+            <span>
+              作者：{{ paper.authors || '待补充' }}
+              <template v-if="paper.publicationYear"> · {{ paper.publicationYear }}</template>
+              · {{ getParseStatusMeta(paper.parseStatus).label }}
             </span>
           </div>
         </div>
 
-        <div class="quick-actions">
+        <div class="top-actions">
           <button class="app-btn" type="button" @click="goReader">查看原文</button>
-          <button class="app-btn secondary" type="button" @click="goWorkbench">去工作台提问</button>
           <button class="app-btn secondary" type="button" @click="goLibrary">返回资料库</button>
           <button class="app-btn secondary" type="button" @click="openEditDialog">修正信息</button>
         </div>
+      </header>
+
+      <section v-if="activeTab === 'qa'" class="detail-stage">
+        <PaperDetailWorkbenchPanel
+          :paper="paper"
+          :graph="graph"
+          :tabs="tabs"
+          :active-tab="activeTab"
+          @select-tab="activeTab = $event"
+          @transfer="handleTransferToWorkbench"
+        />
       </section>
 
-      <div class="tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.value"
-          type="button"
-          class="tab"
-          :class="{ active: activeTab === tab.value }"
-          @click="activeTab = tab.value"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
-
-      <section v-if="activeTab === 'overview'" class="summary-grid">
-        <article class="summary-box">
-          <h2>梗概</h2>
-          <p>{{ paper.aiSummary || '当前资料还没有生成结构化阅读梗概。' }}</p>
-        </article>
-        <article class="summary-box">
-          <h2>关键词</h2>
-          <div class="tags">
-            <span v-for="keyword in paper.keywords || []" :key="keyword" class="tag-chip primary">{{ keyword }}</span>
-            <span v-if="(paper.keywords || []).length === 0" class="meta">暂无关键词</span>
-          </div>
-        </article>
-        <article class="summary-box">
-          <h2>研究问题</h2>
-          <p>{{ paper.summaryProblem || '暂无' }}</p>
-        </article>
-        <article class="summary-box">
-          <h2>方法</h2>
-          <p>{{ paper.summaryMethod || '暂无' }}</p>
-        </article>
-        <article class="summary-box">
-          <h2>结论</h2>
-          <p>{{ paper.summaryConclusion || '暂无' }}</p>
-        </article>
-        <article class="summary-box">
-          <h2>阅读价值</h2>
-          <p>{{ paper.summaryValue || '暂无' }}</p>
-        </article>
-      </section>
-
-      <section v-else-if="activeTab === 'graph'" class="panel pad">
-        <PaperGraphPanel :graph="graph" />
-      </section>
-
-      <section v-else-if="activeTab === 'qa'">
-        <PaperDetailWorkbenchPanel :paper="paper" :graph="graph" @transfer="handleTransferToWorkbench" />
-      </section>
-
-      <section v-else class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>参考文献与匹配结果</h2>
-            <small>查看原始参考文献与匹配结果。</small>
-          </div>
-          <button class="app-btn ghost" type="button" @click="activeTab = 'graph'">查看图谱</button>
-        </div>
-
-        <div v-if="paper.references?.length" class="list">
-          <div
-            v-for="reference in paper.references"
-            :key="reference.id || reference.rawReference || reference.refTitle"
-            class="item reference-item"
+      <section v-else class="detail-pane">
+        <nav class="detail-pane-tabs">
+          <button
+            v-for="tab in tabs"
+            :key="tab.value"
+            type="button"
+            class="detail-pane-tab"
+            :class="{ active: activeTab === tab.value }"
+            @click="activeTab = tab.value"
           >
-            <div>
-              <div class="title">{{ reference.refTitle || '未命名参考文献' }}</div>
-              <div class="meta">
-                {{ reference.refYear || '年份未知' }}
-                <span v-if="reference.matchedPaperTitle"> · 已匹配到：{{ reference.matchedPaperTitle }}</span>
-                <span v-else-if="reference.matchScore"> · 候选相似度：{{ reference.matchScore.toFixed(2) }}</span>
-              </div>
-              <div v-if="reference.rawReference" class="meta raw-reference">{{ reference.rawReference }}</div>
+            {{ tab.label }}
+          </button>
+        </nav>
+
+        <div v-if="activeTab === 'overview'" class="detail-pane-body detail-summary-grid">
+          <article class="detail-pane-card detail-summary-main">
+            <h2>概览</h2>
+            <p>{{ paper.abstractText || paper.aiSummary || '当前资料还没有生成结构化概览。' }}</p>
+          </article>
+
+          <article class="detail-pane-card">
+            <h2>资料信息</h2>
+            <div class="detail-meta-list">
+              <div><strong>作者</strong><span>{{ paper.authors || '待补充' }}</span></div>
+              <div><strong>年份</strong><span>{{ paper.publicationYear || '未知' }}</span></div>
+              <div><strong>来源</strong><span>{{ paper.venue || paper.originalFileName || '用户上传 PDF' }}</span></div>
+              <div><strong>状态</strong><span>{{ getParseStatusMeta(paper.parseStatus).label }}</span></div>
             </div>
-            <span
-              class="status-chip"
-              :class="reference.matchedPaperTitle ? 'success' : reference.matchScore ? 'warning' : 'info'"
-            >
-              {{ reference.matchedPaperTitle ? 'matched' : reference.matchScore ? 'candidate' : 'raw' }}
-            </span>
-          </div>
+          </article>
         </div>
 
-        <div v-else class="empty-card">当前资料还没有提取到参考文献。</div>
+        <div v-else-if="activeTab === 'summary'" class="detail-pane-body detail-summary-grid">
+          <article class="detail-pane-card detail-summary-main">
+            <h2>阅读摘要</h2>
+            <p>{{ paper.aiSummary || '当前资料还没有生成阅读摘要。' }}</p>
+          </article>
+
+          <article class="detail-pane-card">
+            <h2>结构化提点</h2>
+            <div class="detail-points">
+              <div>
+                <strong>研究问题</strong>
+                <p>{{ paper.summaryProblem || '暂无' }}</p>
+              </div>
+              <div>
+                <strong>核心方法</strong>
+                <p>{{ paper.summaryMethod || '暂无' }}</p>
+              </div>
+              <div>
+                <strong>主要结论</strong>
+                <p>{{ paper.summaryConclusion || '暂无' }}</p>
+              </div>
+              <div>
+                <strong>阅读价值</strong>
+                <p>{{ paper.summaryValue || '暂无' }}</p>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div v-else-if="activeTab === 'graph'" class="detail-pane-body detail-pane-card detail-panel">
+          <div class="detail-panel-head">
+            <div>
+              <h2>关系图谱</h2>
+              <small>查看当前资料与库内资料的引用与关联关系。</small>
+            </div>
+          </div>
+          <PaperGraphPanel :graph="graph" />
+        </div>
+
+        <div v-else class="detail-pane-body detail-pane-card detail-panel">
+          <div class="detail-panel-head">
+            <div>
+              <h2>参考文献与匹配结果</h2>
+              <small>查看原始参考文献与匹配结果。</small>
+            </div>
+            <button class="app-btn secondary" type="button" @click="activeTab = 'graph'">查看图谱</button>
+          </div>
+
+          <div v-if="paper.references?.length" class="list">
+            <div
+              v-for="reference in paper.references"
+              :key="reference.id || reference.rawReference || reference.refTitle"
+              class="item reference-item"
+            >
+              <div>
+                <div class="title">{{ reference.refTitle || '未命名参考文献' }}</div>
+                <div class="meta">
+                  {{ reference.refYear || '年份未知' }}
+                  <span v-if="reference.matchedPaperTitle"> · 已匹配到：{{ reference.matchedPaperTitle }}</span>
+                  <span v-else-if="reference.matchScore"> · 候选相似度：{{ reference.matchScore.toFixed(2) }}</span>
+                </div>
+                <div v-if="reference.rawReference" class="meta raw-reference">{{ reference.rawReference }}</div>
+              </div>
+              <span
+                class="status-chip"
+                :class="reference.matchedPaperTitle ? 'success' : reference.matchScore ? 'warning' : 'info'"
+              >
+                {{ reference.matchedPaperTitle ? 'matched' : reference.matchScore ? 'candidate' : 'raw' }}
+              </span>
+            </div>
+          </div>
+
+          <div v-else class="empty-card">当前资料还没有提取到参考文献。</div>
+        </div>
       </section>
     </template>
 
-    <div v-else class="empty-card">未找到对应资料，请返回资料库重新选择。</div>
+    <div v-else class="detail-pane">
+      <div class="detail-pane-body empty-card">未找到对应资料，请返回资料库重新选择。</div>
+    </div>
 
     <el-dialog v-model="editDialogVisible" title="修正资料元数据" width="720px">
       <el-form :model="formState" label-position="top">
@@ -153,7 +170,7 @@
         <el-form-item label="原始摘要">
           <el-input v-model="formState.abstractText" type="textarea" :rows="4" />
         </el-form-item>
-        <el-form-item label="阅读梗概">
+        <el-form-item label="阅读概览">
           <el-input v-model="formState.aiSummary" type="textarea" :rows="4" />
         </el-form-item>
         <el-form-item label="研究问题">
@@ -200,7 +217,8 @@ const router = useRouter()
 
 const tabs = [
   { value: 'overview', label: '概览' },
-  { value: 'graph', label: '图谱' },
+  { value: 'summary', label: '阅读摘要' },
+  { value: 'graph', label: '关系图谱' },
   { value: 'qa', label: '问答' },
   { value: 'references', label: '参考文献' },
 ]
@@ -236,10 +254,7 @@ watch(
 async function refreshPage() {
   loading.detail = true
   try {
-    const [detail, graphPayload] = await Promise.all([
-      getPaperDetail(props.paperId),
-      getPaperGraph(props.paperId),
-    ])
+    const [detail, graphPayload] = await Promise.all([getPaperDetail(props.paperId), getPaperGraph(props.paperId)])
     paper.value = detail
     graph.value = graphPayload
   } finally {
@@ -253,10 +268,6 @@ function goLibrary() {
 
 function goReader() {
   router.push({ name: 'paper-reader', params: { paperId: props.paperId } })
-}
-
-function goWorkbench() {
-  router.push({ name: 'workbench', query: { paperId: props.paperId } })
 }
 
 function handleTransferToWorkbench(payload) {
@@ -323,68 +334,199 @@ function createFormState(currentPaper = null) {
 </script>
 
 <style scoped>
-.detail-top {
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
+.detail-page {
+  height: 100vh;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 64px minmax(0, 1fr);
+  background: var(--bg);
+}
+
+.detail-topbar {
+  min-height: 64px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
-}
-
-.detail-title {
-  margin-bottom: 8px;
-  font-size: 22px;
-  line-height: 1.3;
-  font-weight: 760;
-}
-
-.quick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-content: flex-start;
-  gap: 8px;
-}
-
-.tabs {
-  display: flex;
-  gap: 18px;
   border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
 }
 
-.tab {
-  padding: 10px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 650;
-}
-
-.tab.active {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+.paper-top {
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 12px;
 }
 
-.summary-box {
-  padding: 14px;
+.paper-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.paper-top-title {
+  min-width: 0;
+}
+
+.paper-top-title strong {
+  display: block;
+  max-width: 760px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 760;
+}
+
+.paper-top-title span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.detail-stage {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.detail-pane {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 46px minmax(0, 1fr);
+}
+
+.detail-pane-tabs {
+  display: flex;
+  align-items: end;
+  gap: 24px;
+  padding: 0 26px;
+  background: #fff;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.detail-pane-tab {
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+  position: relative;
+}
+
+.detail-pane-tab.active {
+  color: var(--primary);
+}
+
+.detail-pane-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.detail-pane-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 22px 20px;
+}
+
+.detail-loading {
+  min-height: 0;
+}
+
+.detail-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+  gap: 16px;
+}
+
+.detail-pane-card {
+  padding: 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 16px;
   background: #fff;
 }
 
-.summary-box p {
-  margin-bottom: 0;
+.detail-card h2,
+.detail-pane-card h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.detail-summary-main p,
+.detail-points p {
+  margin: 0;
   color: var(--text-soft);
   line-height: 1.75;
+}
+
+.detail-meta-list,
+.detail-points {
+  display: grid;
+  gap: 12px;
+}
+
+.detail-meta-list div,
+.detail-points div {
+  display: grid;
+  gap: 4px;
+}
+
+.detail-meta-list strong,
+.detail-points strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.detail-meta-list span {
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.detail-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.detail-panel-head {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-panel-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.detail-panel-head small {
+  color: var(--muted);
 }
 
 .reference-item {
@@ -395,19 +537,26 @@ function createFormState(currentPaper = null) {
   margin-top: 8px;
 }
 
-@media (max-width: 1160px) {
-  .summary-grid {
+@media (max-width: 1180px) {
+  .detail-summary-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 960px) {
-  .detail-top {
-    grid-template-columns: 1fr;
+  .detail-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px 16px;
   }
 
-  .quick-actions {
-    justify-content: flex-start;
+  .detail-page {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .detail-pane-tabs {
+    gap: 18px;
+    overflow-x: auto;
   }
 }
 </style>
